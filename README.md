@@ -38,3 +38,35 @@ npm run verify
 以上命令会生成无模型的 `dist/GodsEYE-community.html` 并运行验证。要复现根目录的自动复盘版，按[构建说明](development/docs/BUILD.md)导入与 `assets.lock.json` 匹配的授权基准资源，省略可选案例清单，在干净工作区执行 `npm run build:full`。该导入命令校验的是基准发行文件，根目录的成品可直接运行。
 
 [开发说明](development/README.md) · [适配器指南](development/docs/ADAPTERS.md) · [代码地图](development/docs/ARCHITECTURE.md) · [贡献指南](development/CONTRIBUTING.md) · [第三方声明](development/THIRD_PARTY_NOTICES.txt)
+
+
+## License | 许可声明
+
+Copyright © 2026 Tiancheng Yang. All rights reserved.
+
+### English
+
+This project is freely available for non-commercial purposes,
+including personal use, education, and academic research.
+
+- Users are permitted to use, copy, modify, and redistribute
+  the source code for non-commercial purposes.
+- Any redistribution must retain the original copyright notice
+  and license terms.
+- **Any commercial use, including the integration of this project
+  or its modified versions into commercial products or services,
+  requires prior written permission from the author.**
+
+For commercial licensing or collaboration inquiries, please
+contact the author at [your email].
+
+### 中文
+
+本项目允许出于非商业目的免费使用，包括个人使用、教育及学术研究。
+
+- 允许出于非商业目的使用、复制、修改及重新分发本项目的源代码。
+- 任何形式的重新分发均须保留原始版权声明及许可条款。
+- **任何商业用途，包括将本项目或其修改版本集成至商业产品或服务中，
+  均须事先获得原作者的书面授权。**
+
+如有商业授权或合作需求，请联系作者： tcy@smail.nju.edu.cn。
