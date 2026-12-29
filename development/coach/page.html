@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: data:; connect-src blob:; base-uri 'none'; form-action 'none'">
+<title>智能陪练 · God’s Eye</title>
+<link rel="icon" href="data:image/png;base64,@@LOGO@@"><style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="data:image/png;base64,@@LOGO@@" alt="">God’s Eye</div>
+  <nav class="mode" aria-label="训练模式">
+    <button data-action="daily">日常练习</button><button aria-current="page" data-action="coach">智能陪练</button>
+  </nav>
+  <div class="tools">
+    <button data-action="archive" class="soft" aria-label="学习档案"><i data-i="stats"></i><span>学习档案</span></button>
+    <button data-action="scan" class="primary" aria-label="扫描魔方"><i data-i="scan"></i>扫描魔方</button>
+    <button data-action="settings" class="icon settings" title="陪练设置" aria-label="陪练设置"><i data-i="settings"></i></button>
+  </div>
+</header>
+<main>
+<section class="bench">
+  <header class="path">
+    <button class="lessonName" data-action="course" title="切换课程"><i data-i="books"></i><span id="courseLabel">层先法</span><i data-i="down"></i></button>
+    <div class="rail" id="rail" aria-label="选择练习阶段"></div>
+  </header>
+  <div id="scene" class="scene" data-source="sample">
+    <div class="footage">
+      <video id="film" muted playsinline preload="metadata" poster="data:image/jpeg;base64,@@POSTER@@"></video>
+      <video id="live" muted playsinline hidden></video>
+      <div id="reticle" aria-hidden="true" hidden><b></b><b></b><b></b><b></b></div>
+    </div>
+    <div class="scene-top">
+      <button data-action="source" id="sourcePicker" class="glass"><b class="lamp"></b><span id="sourceName">实拍示例</span><i data-i="down"></i></button>
+      <button class="glass" id="camOff" data-action="endCamera" aria-label="关闭摄像头并保留练习" title="关闭摄像头，保留练习记录" hidden><i data-i="stop"></i><span>关闭相机</span></button>
+      <div class="scene-tools">
+        <button data-action="highlight" class="glass switch" aria-pressed="true" title="每三秒检查重点块"><i data-i="focus"></i>自动高亮<b></b></button>
+        <button data-action="full" class="glass square" title="放大练习区" aria-label="放大练习区"><i data-i="expand"></i></button>
+      </div>
+    </div>
+    <div class="float" id="model">
+      <header id="handle">
+        <i data-i="dots"></i><strong id="modelLabel">同步魔方</strong>
+        <button id="selectedBlock" data-action="deselect" hidden title="退出单块观察，恢复自动高亮"></button>
+        <button data-action="orient" class="icon" title="看向重点块" aria-label="看向重点块"><i data-i="orient"></i></button>
+        <button data-action="zoom" class="icon" title="放大魔方" aria-label="放大魔方"><i data-i="open"></i></button>
+      </header>
+      <div class="cube-stage" id="cube"></div>
+      <button data-action="hint" id="prompt"><i data-i="playCircle"></i><span>查看下一步</span></button>
+    </div>
+    <div id="solo-tools" hidden>
+      <div id="axes"></div>
+      <div id="guidebar" hidden></div>
+      <div class="pad" id="pad"></div>
+    </div>
+    <div class="film-controls" id="player">
+      <div id="seekBar"><input type="range" aria-label="实拍录像进度" id="timeline" min="0" max="17.03" value=".23" step=".01"></div>
+      <div class="player-row">
+        <button data-action="play" class="icon" id="play" title="播放示例 · 空格" aria-label="播放示例"><i data-i="play"></i></button>
+        <button data-action="prev" class="icon" title="上一步" aria-label="上一步"><i data-i="prev"></i></button>
+        <button data-action="next" class="icon" title="下一步" aria-label="下一步"><i data-i="next"></i></button>
+        <span class="clock" id="clock">00:00 <em>/ 00:17</em></span>
+        <button id="jump" data-action="jump" hidden>跳到起拧<i data-i="next"></i></button>
+        <span class="grow"></span>
+        <button data-action="speed" id="speed" title="回放速度">0.5×</button>
+        <button data-action="pip" class="icon" title="显示或隐藏同步魔方" aria-label="显示或隐藏同步魔方"><i data-i="pip"></i></button>
+      </div>
+    </div>
+    <div class="popup" id="menu" hidden></div>
+  </div>
+  <div class="log">
+    <div class="logtitle"><i data-i="motion"></i><strong>转动记录</strong><span id="moveCount">0 步</span></div>
+    <div id="moves"></div>
+    <div class="edit" id="edit" hidden><button class="icon" data-action="undo" title="撤销" aria-label="撤销"><i data-i="undo"></i></button><button class="icon" data-action="redo" title="重做" aria-label="重做"><i data-i="redo"></i></button></div>
+    <button data-action="practice" id="practice" class="light"><i data-i="hand"></i>接手练习</button>
+  </div>
+</section>
+<aside class="coach">
+  <header class="coach-head"><span class="stars"><i data-i="spark"></i></span><h1>魔方教练</h1><span class="tag">本地演示</span><button class="icon" data-action="chatReset" title="新对话" aria-label="新对话"><i data-i="compose"></i></button></header>
+  <button id="goal" data-action="goal"></button>
+  <div class="transcript" id="messages" aria-live="polite"></div>
+  <div class="prompts" id="prompts"></div>
+  <form id="compose">
+    <textarea id="question" placeholder="问问教练…" rows="2" maxlength="600" aria-label="向魔方教练提问"></textarea>
+    <div class="compose-bottom">
+      <button type="button" data-action="context" class="state-chip" title="查看当前魔方状态"><i data-i="cube"></i><span id="contextName">当前魔方</span><i data-i="down"></i></button>
+      <div class="grow"></div>
+      <button type="button" class="icon" data-action="mic" id="mic" title="语音输入" aria-label="语音输入"><i data-i="mic"></i></button>
+      <button type="submit" class="icon send" disabled title="发送" aria-label="发送"><i data-i="send"></i></button>
+    </div>
+  </form>
+</aside>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="application/octet-stream" id="videoData">@@VIDEO@@</script>
+<script type="application/json" id="visionData">@@VISION@@</script>
+<script type="application/json" id="notices">@@NOTICES@@</script>
+<script>/*BUNDLE*/</script>
+</body></html>

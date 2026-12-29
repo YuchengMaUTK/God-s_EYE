@@ -1,0 +1,35 @@
+/* Camera workspace, scoped to the coach page. */
+.scanWelcome{padding:22px 0 12px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.camera-symbol{display:grid;place-items:center;color:var(--blue);background:var(--pale);width:62px;height:62px;border-radius:20px;margin-bottom:15px}
+.camera-symbol i{width:35px;height:35px}
+.scanWelcome h2{font-size:22px}
+.scanWelcome p{max-width:440px;margin:11px auto;line-height:1.8}
+.how{display:flex;align-items:center;gap:13px;margin:11px 0 27px}
+.how>i{width:12px;color:#b2c0d8}
+.how span{font-size:13px;color:#405473;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.how span i{width:16px;color:var(--blue)}
+#begin360{min-height:42px;padding:0 29px}
+.scanWelcome small{margin-top:12px}
+.autoView{grid-template-columns:1.55fr 1fr;gap:16px}
+.realFrame{border-radius:14px;background:#14213b;position:relative;overflow:hidden;min-height:240px}
+.realFrame video,.realFrame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.realFrame .glass{position:absolute;left:10px;top:10px;display:flex;align-items:center;font-size:12px;height:28px}
+.autoView #scanCube{height:clamp(126px,23vh,219px)}
+.autoView .thumbnail:disabled{opacity:1;cursor:default}
+.autoView .thumbnail.has small{color:var(--mint);font-weight:650}
+#autoCount{color:var(--blue);font-size:14px}
+#autoTitle{font-size:14px}
+#scanProgress{width:100%;height:7px;accent-color:var(--blue);margin-top:6px}
+#scanHint{font-size:14px;background:#f2f6ff;color:#24468c;line-height:1.65;padding:11px 16px;border-radius:11px;margin-top:15px}
+@media(max-width:640px){
+  .autoView{grid-template-columns:1fr;gap:11px}
+  .realFrame{min-height:min(31dvh,270px)}
+  .autoView #scanCube{display:none}
+  .how{gap:6px}
+  .how span{gap:3px;font-size:12px}
+  .how span i{width:14px}
+  .scanWelcome{padding-top:10px}
+  .scanDialog .dialog-body .scanModes button{font-size:12px;padding:6px}
+  .scanModes{gap:0}
+  .how>i{width:8px}
+}

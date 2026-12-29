@@ -1,0 +1,283 @@
+.rail{overflow:auto;scrollbar-width:none;position:relative}
+.rail::-webkit-scrollbar,#moves::-webkit-scrollbar{display:none}
+.rail:not(.long){justify-content:space-evenly}
+.big .scene.zoom .float{--ff:clamp(325px,39vw,630px)}
+#handle #selectedBlock{width:auto;height:25px;background:#e3ecff;color:#214aab;gap:3px;border-radius:7px;font-size:12px;font-weight:600;margin-right:auto;padding:0 7px}
+#selectedBlock i,#jump i{width:12px;height:12px}
+#model.isolating #handle>i{display:none}
+#jump{color:#fff;background:#ffffff20;border:1px solid #ffffff30;height:26px;gap:5px;padding:0 9px;border-radius:8px;font-size:12px;margin-left:9px}
+#jump:hover{background:#ffffff38}
+@media (max-width:680px){
+  #jump{display:none}
+  #handle #selectedBlock{font-size:10px;gap:2px;padding:0 3px}
+  #model.isolating #handle [data-action=orient]{display:none}
+}
+@media(max-width:1399px){
+  .rail{gap:1px}
+  .stage{padding:7px 6px;font-size:13px;gap:5px}
+  .rail>i[data-i]{height:10px;width:10px}
+  .stage svg.face{width:22px;height:24px}
+  .path{gap:10px}
+  .rail{padding-left:8px}
+}
+@media(max-width:1250px){
+  :root{--g:20px;--bar:64px}
+  main{grid-template-columns:minmax(0,1fr) 320px}
+  .top{padding-inline:22px}
+  .stage{padding-inline:5px;font-size:12.5px}
+  .stage svg.face{height:21px;width:19px}
+  .stage i[data-i=check]{height:12px;width:12px}
+  .rail.long>i{display:none}
+  .lessonName i[data-i=books]{display:none}
+  .coach{padding-inline:17px}
+  #goal{padding:12px 13px;gap:12px}
+  .pad{gap:6px;padding:9px}
+}
+@media(max-width:1130px){
+  :root{--g:16px}
+  .rail.long .stage{flex-direction:column;font-size:12px;gap:2px;padding:5px 6px}
+  .rail.long .stage i[data-i=check]{height:20px;width:16px}
+  .rail.long .stage svg.face{width:23px;height:21px}
+  .rail:not(.long) .stage{gap:4px}
+  .path{gap:7px}
+  .log{gap:10px}
+  .scene{--ff:clamp(170px,20.5vw,225px)}
+  .padGroup button{font-size:13px}
+  .float{padding:7px 10px 10px;right:12px}
+  .film-controls{padding-inline:15px}
+  .scene-top{left:12px;top:12px;right:12px}
+  .popup{top:52px;left:12px}
+  #moves{white-space:nowrap}
+  main{grid-template-columns:minmax(0,1fr) 308px}
+  .top{padding-inline:17px;gap:26px}
+}
+@media(max-width:960px) and (min-width:821px){
+  .rail.long .stage{padding:5px 3px;font-size:11.5px}
+  .rail{padding-left:4px}
+  .stage svg.face{width:18px}
+  .lessonName{font-size:13px;gap:1px}
+  .rail:not(.long) .stage{flex-direction:column}
+  main{grid-template-columns:minmax(0,1fr) 282px}
+  .coach{padding-inline:14px}
+  .coach-head{gap:6px}
+  #goal{gap:9px;padding-inline:12px;min-height:84px}
+  #goal .face{width:54px;height:54px}
+  .pad{grid-template-columns:repeat(3,1fr)}
+  .scene[data-source=manual] .float{bottom:173px}
+  .scene[data-source=live] .float{bottom:198px;max-height:calc(100% - 260px)}
+  .scene[data-source=manual] .padGroup span{font-size:11px}
+  .log .light{padding-inline:10px}
+  .logtitle>i{display:none}
+  #guidebar{gap:7px;padding-left:10px;font-size:13px}
+  .scene.guided #axes{display:none}
+}
+@media(max-height:730px) and (min-width:821px){
+  :root{--bar:60px;--ctrl:65px}
+  .path,.coach-head{height:63px;min-height:63px}
+  .log{height:64px}
+  .prompts{gap:6px;margin-bottom:10px}
+  .prompts button{padding:6px 10px}
+  #goal{min-height:85px;padding-block:10px}
+  .bubble{margin-top:12px}
+  .coach{padding-bottom:14px}
+  #compose{padding-top:10px}
+  .film-controls{padding-bottom:5px}
+}
+@media(max-height:625px) and (min-width:821px){
+  .prompts button:nth-child(2){display:none}
+  .scene[data-source=manual] #cube{margin-bottom:1px}
+  .scene.zoom .float{--ff:290px}
+  #goal{min-height:77px}
+  .scene[data-source=live] .float{bottom:120px}
+}
+@media(max-width:820px){
+  :root{--g:15px;--bar:57px;--ctrl:59px}
+  .top{padding-inline:var(--g);gap:16px}
+  .tools{gap:9px}
+  .brand{font-size:20px;gap:6px}
+  .brand img{width:26px;height:30px}
+  .tools .primary{min-height:34px;padding:6px 10px}
+  .mode button{font-size:13px;padding:6px 12px}
+  main{height:auto;min-height:0;display:block}
+  .bench{height:clamp(460px,67dvh,775px)}
+  .path{height:65px}
+  .log{height:56px}
+  .scene{--ff:clamp(165px,29vw,205px)}
+  .scene.zoom .float{--ff:clamp(240px,48vw,375px)}
+  #prompt{min-height:32px;font-size:13px}
+  .film-controls{padding-bottom:3px}
+  .player-row{height:38px}
+  .player-row .icon{width:28px}
+  .coach{border-left:0;border-top:1px solid var(--line);padding:0 var(--g) var(--g);display:grid;grid-template-columns:1fr auto;grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:8px}
+  .coach-head{min-height:60px;gap:8px;grid-area:1/1/2/2}
+  .coach-head .icon{margin:0}
+  .coach-head h1{font-size:16px}
+  .stars{height:28px;width:28px}
+  #goal{grid-area:1/2/2/3;border-radius:10px;align-self:center;min-height:0;padding:6px 12px;gap:8px}
+  #goal .face{width:29px;height:29px}
+  #goal .details small{display:none}
+  #goal .goal-title{font-size:13px;gap:9px}
+  #goal .progress{height:3px;margin-top:4px}
+  .progress b{height:3px}
+  .transcript{grid-area:2/1/3/3;max-height:285px;padding-bottom:7px}
+  .bubble{margin-top:8px;font-size:14px;line-height:1.6}
+  .bubble:first-child{white-space:normal;margin-top:2px}
+  .prompts{grid-area:3/1/4/3;flex-direction:row;overflow-x:auto;scrollbar-width:none;margin:8px 0 12px}
+  .prompts button{white-space:nowrap;font-size:13px;padding:6px 9px}
+  #compose{grid-area:4/1/5/3;display:flex;align-items:center;padding:8px 10px;border-radius:14px;gap:8px}
+  #question{height:36px;line-height:24px;padding:6px 4px}
+  .compose-bottom{margin:0;gap:3px}
+  .state-chip{padding:8px}
+  .state-chip span,.state-chip i:last-child{display:none}
+  #moveCount{font-size:11px}
+  #moves{font-size:12px}
+  .scene.guided #axes{display:none}
+  .big .bench{height:100dvh}
+  .big .scene{--ff:clamp(160px,33vw,245px)}
+}
+@media(max-width:680px){
+  :root{--g:12px}
+  .tools .soft span{display:none}
+  .top .mode button{padding:6px 9px}
+  .tools{gap:7px}
+  .path .lessonName{font-size:13px;padding-left:0;gap:3px}
+  .rail.long .stage{padding:5px 6px}
+  .rail:not(.long) .stage{font-size:12px;flex-direction:column;gap:2px}
+  .pad{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px}
+  .padGroup>span{font-size:11px;line-height:14px;margin-bottom:3px}
+  .padGroup button{height:29px}
+  .log .light{min-height:32px;padding:5px 10px;font-size:12px}
+  .logtitle{font-size:12px;gap:4px}
+  .logtitle >i{display:none}
+  #solo-tools{left:9px;right:9px;bottom:9px}
+  .scene[data-source=manual] .float{inset:43px 6px 137px}
+  .scene[data-source=manual] #prompt{min-width:114px;padding:0 11px}
+  #axes{bottom:calc(100% + 8px);gap:2px;left:2px}
+  #axes span{font-size:12px;margin-right:2px}
+  #axes .icon{width:23px;height:24px}
+  #guidebar{padding:3px 4px 3px 10px;font-size:12px;gap:8px;bottom:calc(100% + 8px)}
+  #guidebar .text-link{font-size:12px}
+  .scene-top{top:9px;left:9px;right:9px}
+  .glass{font-size:12px;height:29px;padding:0 9px;border-radius:8px;gap:6px}
+  .glass.square{width:29px}
+  .scene-tools{gap:6px}
+  .glass i{width:15px;height:15px}
+  .scene[data-source=live] .float{bottom:175px;max-height:calc(100% - 220px)}
+  .float header button{width:21px;height:23px}
+  .scene[data-source=manual] #handle button{width:28px;height:28px}
+  .scene[data-source=manual] #cube{margin:0 auto 1px}
+  .scene-top .switch>i{display:none}
+  .scan-split{grid-template-columns:1.1fr 1fr;gap:12px}
+  .scanDialog .dialog-body{padding:15px}
+  #scanCube{height:190px}
+  .scan-right h3{font-size:16px}
+  .scan-right p{font-size:12px}
+  .scanDialog .barline{font-size:13px}
+  .scanActions small{flex-basis:100%}
+  .thumbs{gap:3px;flex-wrap:wrap}
+  .thumbnail{min-width:28%;padding:2px}
+  .thumbnail .mini-grid{max-width:32px;margin:auto}
+  .colorEditor{flex-direction:column;gap:12px}
+  #editNet{width:100%;max-width:400px}
+  .palette{width:100%}
+  .palette p{font-size:13px}
+  #chips{grid-template-columns:repeat(3,1fr);margin:10px 0}
+}
+@media(max-width:520px){
+  :root{--g:10px;--bar:55px;--ctrl:52px}
+  .top{gap:8px}
+  .top .mode{padding:2px}
+  .top .mode button{font-size:12px;padding:6px 8px}
+  .brand{font-size:0;gap:0}
+  .brand img{height:31px;width:26px}
+  .tools{gap:6px}
+  .tools .primary{padding:5px 9px;gap:4px;min-height:32px;font-size:12px}
+  .tools .icon{width:26px}
+  .tools .soft i,.tools .primary i,.tools .settings i{height:17px;width:17px}
+  .bench{height:clamp(416px,60dvh,590px)}
+  .path{height:60px}
+  .rail{padding-left:4px;gap:0}
+  .rail.long .stage,.rail:not(.long) .stage{padding:4px 7px;font-size:11.5px}
+  .rail.long .stage svg.face,.rail:not(.long) .stage svg.face{width:21px;height:20px}
+  .scene{border-radius:13px;--ff:clamp(122px,35vw,158px)}
+  .scene[data-source=live]{--ff:118px}
+  .scene.zoom .float{--ff:260px}
+  .scene .footage video{object-position:37% center}
+  .scene-top button{font-size:11px}
+  .scene-tools .glass{padding:0 7px}
+  .switch b{width:22px;height:13px}
+  .switch b:after{width:9px;height:9px}
+  .float{padding:5px 6px 6px;right:8px;bottom:calc(var(--ctrl) + 7px);border-radius:12px;max-height:calc(100% - 102px)}
+  .float header{min-height:20px;gap:0}
+  .float header button:last-child{margin-right:0}
+  .float header button i{width:14px;height:14px}
+  .float strong{font-size:11px}
+  #cube{margin:1px -4px 4px;height:calc(var(--ff) * .79)}
+  #prompt{min-height:27px;font-size:11px;gap:4px;border-radius:7px}
+  #prompt i{width:14px;height:14px}
+  .scene[data-source=manual] #handle strong{display:none}
+  #axes{gap:0}
+  #axes .icon{width:21px}
+  .scene[data-source=live] #axes{display:none}
+  .scene[data-source=live] .float{bottom:146px;max-height:calc(100% - 188px)}
+  .scene.guided[data-source=live] .float{bottom:174px;max-height:calc(100% - 221px)}
+  .film-controls{padding:22px 12px 3px}
+  .player-row{gap:6px;height:31px}
+  .player-row .icon i,#play i{width:17px}
+  .player-row .icon{width:26px;height:26px}
+  .clock,.player-row #speed{font-size:12px}
+  .log{height:51px;gap:6px}
+  .logtitle{flex-direction:column;gap:0;align-items:flex-start}
+  #moveCount{background:transparent;padding:0}
+  #moves{overflow:auto;font-size:11px}
+  #moves span{padding-left:4px}
+  .token{font-size:13px;min-width:25px}
+  .log .edit button{width:24px;height:28px}
+  .coach-head{gap:6px;min-height:56px}
+  .coach-head .tag{display:none}
+  .coach-head h1{font-size:15px}
+  #goal{gap:7px;padding:6px 8px}
+  #goal .face{width:24px;height:24px}
+  #goal .goal-title{font-size:12px}
+  .goal-n{font-size:11px}
+  .dialog-body{padding:16px}
+  .dialog-head{padding:10px 12px 10px 16px}
+  .dialog-head h2{font-size:15px}
+  dialog{border-radius:15px}
+  .metrics{grid-template-columns:repeat(2,1fr);padding:11px 13px}
+  .metrics strong{font-size:16px}
+  .metrics.short{gap:3px}
+  .scan-split{grid-template-columns:1fr}
+  #scanCube{height:139px;margin-bottom:6px}
+  .scan-vid{height:min(25dvh,230px)}
+  .squareCam{max-width:270px;margin:auto}
+  .thumbnail{min-width:0}
+  .thumbs{margin:6px 0}
+  .scanActions{margin-top:10px}
+  .dialog-body .mode button{font-size:12px;padding:6px 8px}
+  .demo .actions small{font-size:11px}
+  #demoCube{height:clamp(165px,31dvh,270px)}
+  .guide-label h3{font-size:14px}
+  .playline{gap:6px}
+  .session summary{gap:6px}
+  .spent{font-size:11px}
+  .faceKeys{grid-template-columns:repeat(2,1fr)}
+  .choice{padding:12px;gap:10px}
+  .choice svg.face{width:45px}
+  .archive-foot{flex-wrap:wrap}
+  .week small{font-size:10px}
+  .week{gap:2px}
+}
+@media(max-width:365px){
+  .tools .primary i{display:none}
+  .top{gap:5px}
+  .top .mode button{padding:6px}
+  #goal .face{display:none}
+  #axes span{display:none}
+  .scene[data-source=manual] #prompt{min-width:106px}
+  .log .light i{display:none}
+  .player-row{gap:3px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;scroll-behavior:auto!important}
+}
