@@ -78,5 +78,13 @@ await run(html,async page=>{
     assert.equal(play(start,result.steps),s)
   }
   assert.equal(await page.evaluate(()=>mock.active),false)
+  if(solve)await page.click('#quit')
+  await page.click('#profileEntry')
+  await page.click('#historyTab')
+  await page.click('.session summary')
+  const stored=await page.$eval('.session .mono',el=>el.textContent.replaceAll('′',"'"))
+  assert.deepEqual(normalize(stored.split(' ')),normalize(actions))
+  assert.equal(await page.$$eval('.session',a=>a.length),1)
+  assert.equal(!!await page.$('#resume'),!solve)
   console.log('PASS camera to move log, no keyboard interference or double entry, release camera')
 })

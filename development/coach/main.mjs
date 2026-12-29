@@ -121,7 +121,7 @@ function sync(force=false,reorient=false){
   $('edit').hidden=sample()||live()
   $('edit').querySelector('[data-action=undo]').disabled=!undo.length||p<0
   $('edit').querySelector('[data-action=redo]').disabled=!redo.length||p<0
-  $('practice').innerHTML=sample()?icon('hand')+'接手练习':p<0?icon('restart')+'再练一次':icon('stop')+'结束练习'
+  $('practice').innerHTML=sample()?icon('hand')+'接手练习':!record()?icon('hand')+'开始练习':record().done?icon('restart')+'再练一次':icon('stop')+'结束练习'
   $('solo-tools').hidden=sample()
   $('trackPanel').hidden=!live()
   $('pad').hidden=live()
@@ -175,7 +175,7 @@ function enterPractice(state,label,options={}){
     steps=unpack(options.resume.seq)
     s=play(state,steps)
   }
-  newSession(state,method,label,options.resume)
+  newSession(state,method,label,options.resume,options.defer)
   rail();sync(true,true)
   if(stream){
     tracking=livePractice({video:$('live'),state:s,context:options.context,onMoves:cameraMoves,
@@ -326,8 +326,8 @@ function summary(done=false){
   dialog(done?'六面全部复原':'本次练习已保存',
     '<div class="summary-hero">'+tiny(s)+'<div><h2>'+(done?'54 / 54':tracks[method][p]?.label||'已复原')+'</h2><p>'+safe(r.label)+'</p></div></div>'+
     '<div class="metrics short"><div><small>练习用时</small><strong>'+format(duration())+'</strong></div><div><small>累计转动</small><strong>'+steps.length+' 步</strong></div><div><small>查看示范</small><strong>'+r.hints+' 次</strong></div></div>'+
-    '<p>'+(done?'所有动作都已记录，之后可以在学习档案里查看。':'可以回到示例，也可以保留当前魔方继续练。学习档案里可以找回上一次未完成的练习。')+'</p>'+
-    '<div class="actions"><button class="light" data-action="returnSample">返回实拍示例</button><button class="primary" id="continue">'+(done?'再练一次':'继续练习')+'</button></div>','summary')
+    '<p>'+(done?'可以在个人主页查看本次练习的动作和用时。':'本次进度可以在个人主页找回。开始新的练习前，你可以继续转动当前魔方。')+'</p>'+
+    '<div class="actions"><button class="light" data-action="returnSample">'+(hasDemo?'返回实拍示例':'扫描魔方')+'</button><button class="primary" id="continue">'+(done?'再练一次':'继续练习')+'</button></div>','summary')
   $('continue').onclick=()=>{close();if(done)enterPractice(manualStart,r.label)}
 }
 function hideMenu(){$('menu').hidden=true}
@@ -412,7 +412,7 @@ function showScan(){
 }
 const actions={
   daily,coach:()=>{if(document.body.classList.contains('big'))toggleFull();else lessons()},
-  archive:()=>archive(r=>enterPractice(r.start,r.label,{method:r.method,resume:r})),
+  archive:()=>archive(r=>{if(r!==record())enterPractice(r.start,r.label,{method:r.method,resume:r})}),
   settings:preferences,scan:showScan,course:lessons,source:()=>menu('source'),speed:()=>menu('speed'),
   highlight:()=>{settings.light=!settings.light;save();sync()},
   full:toggleFull,orient:()=>{model.hidden=false;$('player').querySelector('[data-action=pip]').setAttribute('aria-pressed','true');choose()},
@@ -421,7 +421,7 @@ const actions={
   zoom:()=>{workspace.classList.toggle('zoom');removeCustomBox()},
   pip:()=>{model.hidden=!model.hidden;workspace.querySelector('[data-action=pip]').setAttribute('aria-pressed',!model.hidden)},
   play:togglePlay,prev:()=>seek(stepIndex-1),next:()=>seek(stepIndex+1),
-  practice:()=>{if(live())endCamera('');return sample()?enterPractice(s,'从实拍接手'):record()?.done?enterPractice(manualStart,record().label):summary()},
+  practice:()=>{if(live())endCamera('');return sample()?enterPractice(s,'从实拍接手'):!record()?enterPractice(s,'入门练习'):record().done?enterPractice(manualStart,record().label):summary()},
   undo:()=>undo.length&&turnBy(inverse(undo.at(-1)),'undo'),redo:()=>redo.length&&turnBy(redo.at(-1),'redo'),
   hint:askForHint,context:()=>inspect(read),goal:()=>inspect(read,true),chatReset:clearChat,mic:dictate,
   controls,assist:()=>follow&&turnBy(follow.partial||follow.path[follow.n],'assist'),endFollow:()=>{follow=null;sync()},
@@ -495,12 +495,12 @@ if(media)film.src=media
 scrub.oninput=e=>setTime(Number(e.target.value))
 setRate()
 if(hasDemo)enterSample()
-else{enterPractice(clip.start,'入门练习');showScan()}
+else{enterPractice(clip.start,'入门练习',{defer:true});showScan()}
 movable()
 new ResizeObserver(()=>{removeCustomBox();if(sample())drawTime(film.currentTime)}).observe(workspace)
 setInterval(()=>{if(!document.hidden&&!$('dialog').open)updateTarget()},3000)
 setInterval(()=>{
-  if(sample()||record()?.done)return
+  if(sample()||!record()||record().done)return
   tick(p)
   const t=$('axes').querySelector('span')
   if(t)t.textContent=format(duration())

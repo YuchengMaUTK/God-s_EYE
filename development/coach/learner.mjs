@@ -1,0 +1,79 @@
+import {FACES,tracks,play,home,checkState,stageOf} from './cube.mjs'
+export const key='GodsEye.coach.preview.1'
+const letters='abcdefghijklmnopqr'
+const dict=Array.from(FACES,f=>[f,f+"'",f+'2']).flat()
+export const unpack=seq=>[...seq].map(x=>dict[letters.indexOf(x)])
+export const pack=a=>a.map(x=>letters[dict.indexOf(x)]).join('')
+export const day=v=>[v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),String(v.getDate()).padStart(2,'0')].join('-')
+export const today=()=>day(new Date())
+export const levels=['刚接触魔方','在学层先法','能独立复原','在练 CFOP']
+export const emptyDay=()=>({time:0,turns:0,hints:0,done:0,runs:0})
+export const blank=()=>({days:{},sessions:[],options:{light:true,rate:.5,hintRate:1,method:0}})
+export function identity(value){
+  const name=typeof value?.name==='string'?value.name.replace(/[\u0000-\u001f\u007f]/g,'').trim():''
+  return {name:Array.from(name).slice(0,20).join(''),
+    goal:Number.isInteger(value?.goal)&&value.goal>=1&&value.goal<=180?value.goal:10,
+    level:Number.isInteger(value?.level)&&levels[value.level]?value.level:0}
+}
+const practiced=d=>d&&(d.turns>0||d.hints>0||d.done>0||d.time>=1000)
+export function describeProfile(profile,date=new Date()){
+  const {sessions,days}=profile
+  const person=identity(profile.person),total=emptyDay(),now=day(date),stat=days[now]||emptyDay()
+  let daysActive=0,streak=0
+  for(const [ymd,row] of Object.entries(days)){
+    if(ymd>now||!practiced(row))continue
+    daysActive++
+    for(const k of Object.keys(total))total[k]+=row[k]||0
+  }
+  const offset=n=>new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12)
+  const ago=practiced(stat)?0:1
+  while(practiced(days[day(offset(-ago-streak))]))streak++
+  const week=Array.from({length:7},(_,i)=>{
+    const d=offset(i-6),key=day(d)
+    return {date:key,label:'日一二三四五六'[d.getDay()],n:Math.floor((days[key]?.time||0)/1000)}
+  })
+  const stages=tracks.map(route=>route.map(({label})=>({label,time:0,turns:0,hints:0})))
+  for(const s of sessions){
+    for(const [i,a] of stages[s.method].entries()){
+      a.turns+=s.byStep[i]||0
+      a.time+=s.spent[i]||0
+      a.hints+=s.byHelp[i]||0
+    }
+  }
+  const pending=sessions.find(s=>!s.done&&!s.closed)
+  let next=null
+  if(pending){
+    const state=play(pending.start,unpack(pending.seq))
+    const stage=stageOf(state,pending.method)
+    next={state,stage,label:tracks[pending.method][stage]?.label||'六面已复原'}
+  }
+  return {stat,person,total,daysActive,streak,week,stages,pending,next}
+}
+export const exportData=({person,days,sessions})=>({version:2,person:identity(person),days,
+  sessions:sessions.map(({seq,...s})=>({...s,moves:unpack(seq)}))})
+function need(ok){if(!ok)throw Error('档案不完整，请使用从智能陪练导出的 JSON 文件。')}
+function num(n){need(Number.isSafeInteger(n)&&n>=0);return n}
+const fields=(v,keys)=>Object.fromEntries(keys.map(k=>[k,num(v?.[k]??0)]))
+// An import is only offered on an empty browser profile. Parse a copy and
+// validate every session before committing anything to localStorage.
+export function importData(data){
+  need([1,2].includes(data?.version)&&Array.isArray(data.sessions)&&data.sessions.length<=40)
+  need(data.days&&typeof data.days==='object'&&!Array.isArray(data.days))
+  const days={}
+  for(const [k,v] of Object.entries(data.days)){
+    need(/^\d{4}-\d{2}-\d{2}$/.test(k)&&day(new Date(k+'T12:00:00'))===k&&v)
+    days[k]=fields(v,Object.keys(emptyDay()))
+  }
+  const sessions=data.sessions.map(s=>{
+    need(s&&[0,1].includes(s.method)&&typeof s.label==='string'&&s.label.length<=100)
+    need(typeof s.start==='string'&&!checkState(s.start))
+    need(Array.isArray(s.moves)&&s.moves.length<=100000&&s.moves.every(m=>dict.includes(m)))
+    need(!s.done||play(s.start,s.moves)===home)
+    const keys=tracks[s.method].map((_,i)=>i)
+    need(num(s.at)<8640000000000000&&keys.includes(s.p))
+    return {...fields(s,['at','time','assists','hints','p']),label:s.label,start:s.start,method:s.method,
+      done:!!s.done,closed:!!s.closed,seq:pack(s.moves),
+      spent:fields(s.spent,keys),byStep:fields(s.byStep,keys),byHelp:fields(s.byHelp,keys)}
+  })
+  return {days,sessions,person:identity(data.person)}
+}

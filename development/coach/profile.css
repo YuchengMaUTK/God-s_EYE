@@ -1,0 +1,67 @@
+/* Local learner profile */
+.monogram{width:27px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:#e8efff;color:#2051d5;font-size:13px;line-height:1}
+#profileBanner,#personForm,.resumeCard{border:1px solid #dee7fb;padding:16px;border-radius:16px;margin-bottom:16px}
+#profileBanner,.resumeCard{display:flex;gap:13px;align-items:center}
+#profileBanner{background:linear-gradient(112deg,#eff5ff,#f8faff)}
+#profileBanner>div,.resumeCard div{flex:1;min-width:0}
+#profileBanner h2{overflow-wrap:anywhere;font-size:19px;line-height:1.5}
+#profileBanner .monogram{width:53px;flex:none;font-size:22px;box-shadow:0 4px 14px #19358611;background:#fff}
+#profileBanner .text-link{font-size:13px;white-space:nowrap;gap:6px}
+#profileBanner .text-link i{height:16px;width:16px}
+#personForm{display:grid;gap:15px}
+#personForm input,#personForm select{background:#f9fbfe;border:1px solid var(--line);border-radius:9px;color:var(--ink);width:100%;min-width:0;margin-top:7px;padding:9px 10px;font-size:14px;line-height:1.5}
+#personForm label{font-size:13px;color:var(--muted);min-width:0}
+#personForm>div:not(.actions){display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:12px}
+#personForm .actions{margin:0;justify-content:flex-end}
+#personForm .actions small{margin-right:auto}
+.resumeCard{width:100%;padding:10px 14px;text-align:left}
+.resumeCard:hover{background:#f8faff}
+.resumeCard svg.face{width:43px}
+.resumeCard strong{display:block}
+.resumeCard span{color:var(--blue);font-size:13px;display:flex;align-items:center}
+.resumeCard i{width:15px}
+.profileTabs{display:inline-flex;margin:1px 0 16px}
+.profileTabs button{min-width:106px}
+.todayProgress{border:1px solid var(--line);padding:16px;border-radius:14px}
+.todayProgress .barline span{color:var(--blue);font-weight:600;font-size:14px}
+.todayProgress progress{width:100%;display:block;appearance:none;accent-color:var(--blue);color:var(--blue);height:7px;background:#eaf0ff;border-radius:12px;overflow:hidden;margin-top:14px;border:0}
+.todayProgress progress::-webkit-progress-bar{background:#eaf0ff}
+.todayProgress progress::-webkit-progress-value{background:var(--blue);border-radius:12px}
+.todayProgress .metrics{margin:16px 0 0;padding:0;background:transparent}
+.archive .subhead{margin:22px 0 14px}
+.archive .week{height:127px;margin-bottom:12px}
+.archive .week>div{min-width:0}
+.archive .week small{white-space:nowrap}
+.lifetime{font-size:13px;color:var(--muted);line-height:1.7}
+.stageStats{width:100%;border-collapse:collapse;margin-bottom:22px;font-size:13px;color:#314261}
+.stageStats td,.stageStats th{text-align:right;border-bottom:1px solid #edf1f7;padding:9px 3px;font-weight:400}
+.stageStats th{background:#f5f8fd;color:var(--muted)}
+.stageStats th:first-child,.stageStats td:first-child{text-align:left;padding-left:9px}
+.stageStats th:last-child,.stageStats td:last-child{padding-right:9px}
+.stageStats td:first-child small{color:var(--blue);margin-right:5px}
+.archive .session b{overflow-wrap:anywhere}
+.archive .session section .spent{margin-top:7px}
+.archive-foot{border-top:1px solid var(--line);padding-top:16px}
+.archive-foot>div{display:flex;gap:6px;flex-shrink:0}
+#profileError{margin-top:10px;font-size:13px}
+@media(max-width:640px){
+  .archive .dialog-body{padding:14px}
+  #profileBanner,#personForm,.todayProgress,.resumeCard{padding:12px}
+  #profileBanner,.resumeCard{gap:9px}
+  #profileBanner .monogram{width:38px;font-size:17px}
+  #profileBanner h2{font-size:16px}
+  #profileBanner .text-link{font-size:12px}
+  #profileBanner .text-link i{display:none}
+  .profileTabs{width:100%;display:flex}
+  .profileTabs button{min-width:0;flex:1;font-size:13px}
+  .todayProgress .metrics{grid-template-columns:1fr 1fr;gap:12px}
+  .todayProgress .barline span{font-size:12px}
+  .archive-foot{align-items:flex-start;flex-direction:column}
+  .stageStats{font-size:12px}
+  .stageStats td small{display:block}
+  .resumeCard svg.face{width:32px}
+  #personForm input,#personForm select{font-size:16px}
+  #personForm>div:not(.actions){grid-template-columns:1fr}
+  .session summary>div{min-width:0}
+  .session summary>span{font-size:12px;flex-shrink:0}
+}
