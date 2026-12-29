@@ -8,7 +8,9 @@ import {root,lock,check,pack,jsonScript} from '../tools/assets.mjs'
 import {home,play,list} from './cube.mjs'
 process.chdir(root)
 generate()
-const text=p=>read(p,'utf8'),base=p=>read(p).toString('base64')
+// Git may check out HTML, styles and notices with CRLF on Windows. Keep the
+// bundled page identical across checkouts, without transforming binary assets.
+const text=p=>read(p,'utf8').replace(/\r\n/g,'\n'),base=p=>read(p).toString('base64')
 const runtime=['ort.js','runtime.mjs','runtime.wasm','A.onnx','engine.wasm','bank.dat']
 let source
 function asset(name){
