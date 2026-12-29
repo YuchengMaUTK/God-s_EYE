@@ -3,6 +3,7 @@ import {FACES,home,turn,play,levels,cn,names,palette,fmt,colors,tracks,courseNam
 import {$,renderer,dialog,close,fillIcons,icon,ic,notify,tiny,format,centerView,net,safe,pickBlock} from './ui.mjs'
 import {settings,save,logHint,logMove,archive,duration,record,newSession,detach,unpack,tick} from './profile.mjs'
 import {setupChat,clearChat,suggest,dictate} from './chat.mjs'
+import {watchTutor,forgetTutor,usingAI} from './assistant.mjs'
 import {demo,inspect,placement} from './show.mjs'
 import {scan} from './scan.mjs'
 import {livePractice} from './live.mjs'
@@ -33,6 +34,7 @@ function paint(){
 }
 function choose(id='',orient=true){
   selected=id
+  watchTutor()
   $('modelLabel').hidden=!!id
   model.classList.toggle('isolating',!!id)
   const btn=$('selectedBlock')
@@ -103,6 +105,7 @@ function sync(force=false,reorient=false){
   if(old!==p||force)rail()
   goal()
   focus=focusNow()
+  watchTutor()
   paint()
   if(reorient)view()
   $('modelLabel').textContent=sample()?'同步魔方':live()?'我的魔方':'观察魔方'
@@ -143,6 +146,7 @@ function stopAnim(){
   locked=false
 }
 function cleanup(){
+  forgetTutor()
   pause();stopAnim();close();hideMenu()
   releaseCamera()
   workspace.classList.remove('zoom')
@@ -358,7 +362,7 @@ function preferences(){
   dialog('陪练设置',
     '<div class="setting"><div><strong>自动高亮</strong><small>随转动更新，每 3 秒复查一次重点块。</small></div><input type="checkbox" id="checkLight" '+(settings.light?'checked':'')+'></div>'+
     '<div class="setting"><div><strong>实拍回放速度</strong><small>只影响内置示例。</small></div><select id="rateChoice">'+[.25,.5,.75,1,1.5,2].map(x=>'<option '+(settings.rate===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')+'</select></div>'+
-    '<div class="note"><b>本机识别</b><p>扫描后相机自动记步。请尽量让两个面入镜，转完稍停。换握不会记步，长时间遮挡可能需要重新扫描。关闭相机后可以手动记步。</p><p>教练根据当前魔方状态在本地回答常见问题。未连接大模型。</p></div>'+
+    '<div class="note"><b>本机识别</b><p>扫描后相机自动记步。请尽量让两个面入镜，转完稍停。换握不会记步，长时间遮挡可能需要重新扫描。关闭相机后可以手动记步。</p><p>'+(usingAI()?'AI 教练已开启。点击教练旁的按钮可以切回本地。':'当前使用本地教练，根据魔方状态回答常见问题。')+'</p></div>'+
     '<div class="actions"><button data-action="controls" class="light">转动说明</button><button id="savePrefs" class="primary">保存设置</button></div>')
   $('savePrefs').onclick=()=>{settings.light=$('checkLight').checked;settings.rate=Number($('rateChoice').value);setRate();paint();sync();close()}
 }

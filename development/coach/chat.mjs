@@ -1,5 +1,6 @@
 import {stageOf,tracks,progress,colors,faceName,locate,where,FACES,names,fmt} from './cube.mjs'
 import {$,icon,dialog,close,safe,notify} from './ui.mjs'
+import {askTutor,setupTutor,forgetTutor,usingAI,waiting} from './assistant.mjs'
 let read,recog,speechEnabled=false
 const hintBtn=['hint','看动作示范'],focusBtn=['orient','看向重点块'],goalBtn=['goal','看阶段目标'],ctxBtn=['context','展开六面']
 function bubble(message,action,user=false){
@@ -13,6 +14,7 @@ function bubble(message,action,user=false){
   area.append(node)
   while(area.children.length>26)area.firstElementChild.remove()
   area.scrollTop=area.scrollHeight
+  return node
 }
 function answer(text){
   const {s,p,method,focus,steps,following,source,selected}=read()
@@ -24,7 +26,7 @@ function answer(text){
     return
   }
   if(!panel||!piece){
-    bubble('现在六个面都同色了，魔方已经复原。可以换一关，或者回到录像里的任意一步再试一次。',['course','换个练习'])
+    bubble('现在六个面都同色了，魔方已经复原。可以换一关继续练习。',['course','换个练习'])
     return
   }
   const matched=progress(s,p,method),n=matched.filter(Boolean).length
@@ -57,10 +59,11 @@ function answer(text){
   }else if(/你好|嗨|hello|hi|你是|做什么/i.test(ask)){
     bubble('你好！我们现在可以一起看你的魔方。你可以问我该看哪块、怎么区分棱块和角块，或者这一步的目标。',focusBtn)
   }else{
-    bubble('这个问题超出了本地演示能回答的范围。你可以问「现在是什么状态」「我该看哪一块」或「为什么要对齐中心」。',ctxBtn)
+    bubble('本地教练还不能回答这个问题。你可以问「现在是什么状态」「我该看哪一块」或「为什么要对齐中心」。',ctxBtn)
   }
 }
 export function resetChat(){
+  forgetTutor()
   $('messages').replaceChildren()
   bubble('你好，我是你的魔方教练。\n\n点一下数字魔方上的贴纸，看看哪些颜色在同一块上。')
   suggest()
@@ -72,21 +75,25 @@ export function suggest(){
   $('prompts').innerHTML=options.map(q=>'<button data-ask="'+q+'">'+q+icon('arrow')+'</button>').join('')
 }
 function send(s){
-  if(!s.trim())return
+  if(!s.trim()||waiting())return
+  if(s.trim().length>600)return notify('请把问题缩短到 600 字以内。')
+  if(/\bsk-[A-Za-z0-9_-]{15,}/.test(s))return notify('请不要把密钥填入聊天框。')
   if(recog)recog.abort()
   bubble(s.trim(),null,true)
   $('question').value=''
   input()
-  answer(s)
   $('prompts').hidden=true
+  if(usingAI())askTutor(s.trim(),{read,bubble,local:answer,onDone:input})
+  else answer(s)
 }
 function input(){
   const q=$('question')
-  $('compose').querySelector('.send').disabled=!q.value.trim()
+  $('compose').querySelector('.send').disabled=waiting()||!q.value.trim()
   q.style.height='auto';q.style.height=Math.max(44,Math.min(100,q.scrollHeight))+'px'
 }
 export function setupChat(get){
   read=get
+  setupTutor()
   resetChat()
   $('prompts').onclick=e=>{const b=e.target.closest('button');if(b)send(b.dataset.ask)}
   $('compose').onsubmit=e=>{e.preventDefault();send($('question').value)}
@@ -107,7 +114,7 @@ export function dictate(){
     return
   }
   if(!speechEnabled){
-    dialog('使用语音输入','<p>语音由浏览器转成文字。浏览器可能将语音发送到自己的识别服务，需要联网和麦克风权限。</p><p>文字先放进输入框，确认后再发送。陪练初稿的回答由本地规则生成。</p><div class="actions"><button class="light" id="noSpeech">用文字提问</button><button class="primary" id="allowSpeech">开始听写</button></div>')
+    dialog('使用语音输入','<p>语音由浏览器转成文字。浏览器可能将语音发送到自己的识别服务，需要联网和麦克风权限。</p><p>检查输入框中的文字后再发送。开启 AI 后，确认发送的文字会交给 AI 教练。</p><div class="actions"><button class="light" id="noSpeech">用文字提问</button><button class="primary" id="allowSpeech">开始听写</button></div>')
     $('noSpeech').onclick=()=>{close();$('question').focus()}
     $('allowSpeech').onclick=()=>{close();speechEnabled=true;dictate()}
     return

@@ -4,6 +4,7 @@
   "name": "godseye-modular",
   "scripts": {
     "build:coach": "node coach/build.mjs",
+    "coach:serve": "node coach/server.mjs",
     "build": "node tools/build.mjs community",
     "build:full": "node tools/build.mjs full",
     "assets": "node tools/import-assets.mjs",
