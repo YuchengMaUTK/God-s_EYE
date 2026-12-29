@@ -1,0 +1,72 @@
+import {Vision,watch} from './vision/camera.mjs'
+import {TurnTracker} from './vision/turns.mjs'
+import {$} from './ui.mjs'
+import {fmt} from './cube.mjs'
+
+export function livePractice({video,state,context,onMoves,onError}){
+  const vision=context?.vision||new Vision()
+  const tracker=new TurnTracker(state,context)
+  const status=$('trackStatus'),last=$('justTurned')
+  let stopped=false,stopWatch,lastSeen=-Infinity,steadyAt=-Infinity,lastKnown=-Infinity
+  let waitingSince=null
+  last.textContent=''
+  function show(note,kind='ok'){
+    if(note===status.textContent)return
+    status.textContent=note
+    status.parentNode.dataset.kind=kind
+  }
+  const stop=()=>{
+    if(stopped)return
+    stopped=true;stopWatch?.();vision.close()
+    document.removeEventListener('visibilitychange',onVisibility)
+    video.removeEventListener('pause',onPause)
+  }
+  const fail=err=>{if(!stopped){stop();onError(err)}}
+  function onPause(){
+    if(!stopped)show('相机暂停，请重新对准魔方','warning')
+  }
+  function onVisibility(){
+    tracker.gap()
+    waitingSince=null
+    lastSeen=steadyAt=lastKnown=-Infinity
+    if(!document.hidden)show('重新确认魔方，请稍停','wait')
+  }
+  function receive(frame){
+    if(stopped||document.hidden)return
+    const {status:q,actions,state:next}=tracker.read(frame)
+    if(q==='stale')return
+    const t=frame.t
+    if(q==='commit'){
+      if(!onMoves(actions,next)){stop();return}
+      last.textContent=actions.map(fmt).join(' ')
+    }
+    if(q==='steady'||q==='commit'){
+      steadyAt=lastKnown=lastSeen=t
+      waitingSince=null
+      show('跟踪中')
+      return
+    }
+    if(q==='lost'){
+      if(t-lastSeen>.53)show('未看到魔方，请移回镜头','warning')
+      return
+    }
+    lastSeen=t
+    if(q==='limited'){
+      if(t-lastKnown>.53)show('请多露出一面','warning')
+      return
+    }
+    lastKnown=t
+    waitingSince??=t
+    if(q==='unsure'||t-waitingSince>1.45)show('请停一下，换个角度核对','warning')
+    else if(t-steadyAt>.4)show('正在确认转动…','wait')
+  }
+  show('正在接入相机…','wait')
+  document.addEventListener('visibilitychange',onVisibility)
+  video.addEventListener('pause',onPause)
+  Promise.all([video.play(),vision.start()]).then(()=>{
+    if(stopped)return
+    show('请让魔方保持在画面里','wait')
+    stopWatch=watch(video,vision,receive,fail,24)
+  }).catch(fail)
+  return {stop}
+}

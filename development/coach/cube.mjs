@@ -11,6 +11,20 @@ export const faceName={U:'顶',R:'右',F:'前',D:'底',L:'左',B:'后'}
 export const cn=m=>m?faceName[m[0]]+'面'+(m[1]==='2'?'转半圈':m[1]==="'"?'逆时针转 90°':'顺时针转 90°'):''
 export const turn=(s,m)=>Array.from(permutation(m),i=>s[i]).join('')
 export const play=(s,path)=>path.reduce(turn,s)
+// For a half turn either direction is valid. Keep the current lesson and show
+// just the remaining quarter even when the camera resolves two separate moves.
+export function guideStep(group,state){
+  const {expected,path,n}=group
+  const at=expected.indexOf(state,Math.max(0,n-1))
+  if(at>=0)return {...group,n:at,partial:null}
+  const word=path[n]
+  if(word?.endsWith('2')){
+    for(const quarter of [word[0],word[0]+"'"]){
+      if(turn(expected[n],quarter)===state)return {...group,partial:quarter}
+    }
+  }
+  return null
+}
 export const colors=id=>Array.from(id,v=>names[v]).join('')
 export const cubies=BLOCKS.map(({cells},i)=>({i,cells:cells.map(c=>c.index),slot:cells.map(c=>c.face).join('')}))
 const slots=new Map(cubies.map(x=>[identity(x.slot),x]))

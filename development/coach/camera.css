@@ -21,6 +21,25 @@
 #autoTitle{font-size:14px}
 #scanProgress{width:100%;height:7px;accent-color:var(--blue);margin-top:6px}
 #scanHint{font-size:14px;background:#f2f6ff;color:#24468c;line-height:1.65;padding:11px 16px;border-radius:11px;margin-top:15px}
+.scene[data-source=live] .footage{background:#101b31}
+.scene[data-source=live] .footage video{object-fit:contain;object-position:center}
+.scene[data-source=live] #axes,.scene[data-source=live] .pad{display:none}
+.scene[data-source=live] .float{bottom:73px;max-height:calc(100% - 138px)}
+.scene.guided[data-source=live] .float{bottom:109px;max-height:calc(100% - 176px)}
+#trackPanel{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#trackPanel .glass{display:flex;align-items:center}
+#trackPanel [data-kind=warning] .lamp{background:#ffbd69}
+#trackPanel [data-kind=wait] .lamp{background:#b9ccfc}
+#justTurned:not(:empty){font:600 17px var(--number);color:#8af5dc;padding:0 2px 0 10px;border-left:1px solid #ffffff4a}
+#trackStatus{line-height:1.35}
+#retryLive{flex-shrink:0}
+.scene[data-source=live] #guidebar{bottom:calc(100% + 7px)}
+@media(max-width:640px){
+  .scene[data-source=live] .float{bottom:53px;max-height:calc(100% - 103px)}
+  .scene.guided[data-source=live] .float{bottom:94px;max-height:calc(100% - 146px)}
+  #trackPanel .glass{font-size:12px;padding:4px 9px;min-height:32px;height:auto;gap:7px}
+  #justTurned:not(:empty){font-size:14px}
+}
 @media(max-width:640px){
   .autoView{grid-template-columns:1fr;gap:11px}
   .realFrame{min-height:min(31dvh,270px)}

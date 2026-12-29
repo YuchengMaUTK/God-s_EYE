@@ -41,10 +41,10 @@ export function scan({media,state,onFinish}){
     const a=s?.slice(order(f)*9,order(f)*9+9)||'---------'
     return '<div class="mini-grid">'+[...a].map(c=>'<i style="background:'+(palette[c]||'#e0e6f1')+'"></i>').join('')+'</div><small>'+names[f]+'面</small>'
   }
-  function finish(s,stream){
+  function finish(s,stream,context){
     if(checkState(s)){notify('请先核对颜色。');return}
     whitelist=!!stream
-    close();onFinish(s,stream)
+    close();onFinish(s,stream,context)
   }
   let release=()=>{}
   function demo(){
@@ -166,7 +166,7 @@ export function scan({media,state,onFinish}){
     $('camCheck').onclick=()=>paintEditor(classify(samples),true)
   }
   function cam(){
-    body.innerHTML='<div class="cam-start">'+icon('cam')+'<h2>用摄像头逐面取色</h2><p>对准九宫格拍下六个面，再检查一次颜色。画面只在本页处理，不录制也不上传。当前初稿需要手动记步。</p><p id="camError" class="warn"></p><button class="primary" id="enableCam">'+icon('cam')+'打开摄像头</button></div>'
+    body.innerHTML='<div class="cam-start">'+icon('cam')+'<h2>用摄像头逐面取色</h2><p>对准九宫格拍下六个面，核对后进入实时跟踪。画面只在本页处理，不录制也不上传。</p><p id="camError" class="warn"></p><button class="primary" id="enableCam">'+icon('cam')+'打开摄像头</button></div>'
     $('enableCam').onclick=async e=>{
       const btn=e.currentTarget
       btn.disabled=true;btn.textContent='请允许相机权限…'

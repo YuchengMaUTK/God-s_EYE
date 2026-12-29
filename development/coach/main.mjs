@@ -1,10 +1,11 @@
 import clip from 'coach-demo'
-import {FACES,home,turn,play,levels,cn,names,palette,fmt,colors,tracks,courseNames,targetFaces,stageOf,progress,plan,stageSample,checkState,inverse,locate} from './cube.mjs'
+import {FACES,home,turn,play,levels,cn,names,palette,fmt,colors,tracks,courseNames,targetFaces,stageOf,progress,plan,stageSample,checkState,inverse,locate,guideStep} from './cube.mjs'
 import {$,renderer,dialog,close,fillIcons,icon,ic,notify,tiny,format,centerView,net,safe,pickBlock} from './ui.mjs'
 import {settings,save,logHint,logMove,archive,duration,record,newSession,detach,unpack,tick} from './profile.mjs'
 import {setupChat,clearChat,suggest,dictate} from './chat.mjs'
 import {demo,inspect,placement} from './show.mjs'
 import {scan} from './scan.mjs'
+import {livePractice} from './live.mjs'
 const $all=(s,root=document)=>Array.from(root.querySelectorAll(s))
 const film=$('film'),workspace=$('scene'),model=$('model'),scrub=$('timeline')
 const history=clip.events.map(e=>e[1]),states=[clip.start]
@@ -19,7 +20,8 @@ let method=settings.method===1?1:0,source='sample',s=clip.start,steps=[],focus=[
 let playhead=0,stepIndex=0,raf,anim,locked=false,follow,manualStart=s,undo=[],redo=[],actual=null,updating=false,lastPhase,doneNote
 const sample=()=>source==='sample'
 const live=()=>source==='live'
-const sceneName=()=>sample()?'实拍示例':live()?'相机对照 · 手动记步':'自主练习'
+let tracking=null
+const sceneName=()=>sample()?'实拍示例':live()?'实时陪练':'自主练习'
 const read=()=>({s,p,method,steps:steps.slice(),focus:focus.slice(),following:!!follow,source,selected})
 function view(){
   centerView(scene,s,selected?[selected]:focus)
@@ -116,11 +118,13 @@ function sync(force=false,reorient=false){
       '<span class="'+cls+'" title="第 '+(i+offset+1)+' 步 · '+cn(m)+'">'+content+'</span>'
   }).join(''):'<span>'+(sample()?'播放示例，逐步查看转动':'试着转动一面')+'</span>'
   log.scrollLeft=log.scrollWidth
-  $('edit').hidden=sample()
+  $('edit').hidden=sample()||live()
   $('edit').querySelector('[data-action=undo]').disabled=!undo.length||p<0
   $('edit').querySelector('[data-action=redo]').disabled=!redo.length||p<0
   $('practice').innerHTML=sample()?icon('hand')+'接手练习':p<0?icon('restart')+'再练一次':icon('stop')+'结束练习'
   $('solo-tools').hidden=sample()
+  $('trackPanel').hidden=!live()
+  $('pad').hidden=live()
   $('player').hidden=!sample()
   $('film').hidden=!sample()
   $('live').hidden=!live()
@@ -140,7 +144,7 @@ function stopAnim(){
 }
 function cleanup(){
   pause();stopAnim();close();hideMenu()
-  if(actual){actual.getTracks().forEach(x=>x.stop());actual=null;$('live').srcObject=null}
+  releaseCamera()
   workspace.classList.remove('zoom')
   model.hidden=false
   workspace.classList.remove('guided')
@@ -157,7 +161,6 @@ function enterSample(){
 function enterPractice(state,label,options={}){
   if(checkState(state)){notify('魔方状态有误，请检查六个面。');return}
   const stream=options.stream
-  if(actual&&stream===actual)actual=null
   cleanup()
   method=options.method??method
   settings.method=method
@@ -166,8 +169,7 @@ function enterPractice(state,label,options={}){
   if(stream){
     actual=stream
     $('live').srcObject=stream
-    $('live').play().catch(()=>notify('相机预览已暂停'))
-    actual.getVideoTracks()[0].onended=()=>{if(actual===stream){source='manual';actual=null;sync(true,true);notify('相机已断开，可以继续手动练习。')}}
+    actual.getVideoTracks()[0].onended=()=>{if(actual===stream)endCamera('相机已断开，可以继续手动练习。')}
   }
   if(options.resume){
     steps=unpack(options.resume.seq)
@@ -175,7 +177,10 @@ function enterPractice(state,label,options={}){
   }
   newSession(state,method,label,options.resume)
   rail();sync(true,true)
-  if(s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
+  if(stream){
+    tracking=livePractice({video:$('live'),state:s,context:options.context,onMoves:cameraMoves,
+      onError:e=>{if(actual===stream)endCamera('实时识别暂停。'+e.message)}})
+  }else if(s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
 }
 function practiceStage(i){
   if(i<0||i>=tracks[method].length)return
@@ -252,19 +257,42 @@ function renderPad(){
   $('axes').innerHTML='<span>'+format(duration())+'</span>'+ic('controls','info','操作说明')+ic('shuffle','shuffle','换个打乱')
   if(!pad.innerHTML)pad.innerHTML=[...'URFDLB'].map(f=>'<div class="padGroup"><span><i style="--t:'+palette[f]+'"></i>'+names[f]+'面</span><div>'+button(f)+button(f+"'")+button(f+'2')+'</div></div>').join('')
   if(follow){
-    const m=follow.path[follow.n]
-    $('guidebar').innerHTML='<span>跟练 '+(follow.n+1)+' / '+follow.path.length+'</span><b>'+fmt(m)+' · '+names[m[0]]+'面'+cn(m).slice(2)+'</b><button class="text-link" data-action="assist">试转这一步</button>'+ic('endFollow','close','结束跟练')
+    const m=follow.partial||follow.path[follow.n]
+    $('guidebar').innerHTML='<span>跟练 '+(follow.n+1)+' / '+follow.path.length+'</span><b>'+fmt(m)+' · '+names[m[0]]+'面'+cn(m).slice(2)+'</b>'+(live()?'':'<button class="text-link" data-action="assist">试转这一步</button>')+ic('endFollow','close','结束跟练')
   }
   for(const b of $all('button[data-move]',pad)){
-    b.classList.toggle('wanted',follow?.path[follow.n]===b.dataset.move)
+    b.classList.toggle('wanted',(follow?.partial||follow?.path[follow.n])===b.dataset.move)
     b.disabled=s===home&&record()?.done
   }
   workspace.classList.toggle('guided',!!follow)
 }
+function applyMove(m,type,finish){
+  const order=Math.max(0,p)
+  s=turn(s,m);steps.push(m)
+  if(follow){
+    follow=guideStep(follow,s)
+    if(!follow)notify('转法发生变化。已保留你的操作，示范会按新状态计算。')
+    else if(follow.n===follow.path.length){follow=null;if(s!==home)notify('这一组完成了，试着自己找下一块。')}
+  }
+  logMove(m,order,finish&&s===home,type==='assist')
+  sync()
+  if(finish&&s===home){
+    if(live())endCamera('')
+    doneNote=setTimeout(()=>summary(true),450)
+  }
+}
+function cameraMoves(moves,next){
+  if(!live()||locked||record()?.done)return false
+  if(play(s,moves)!==next)throw Error('画面与当前练习不同步，请重扫。')
+  const modal=$('dialog')
+  if(modal.open&&modal.matches('.demo,.placement,.inspect,.summary'))close()
+  moves.forEach((m,i)=>applyMove(m,'camera',i===moves.length-1))
+  return live()
+}
 function turnBy(m,type='own'){
-  if(locked||sample()||!m||record()?.done)return
+  if(locked||sample()||live()||!m||record()?.done)return
   if(selected)choose('',false)
-  const order=p,start=s,startingFocus=focus
+  const start=s,startingFocus=focus
   const now=performance.now(),ms=(m.endsWith('2')?490:300)
   locked=true
   const highlighted=levels(s,startingFocus,settings.light,false)
@@ -275,20 +303,12 @@ function turnBy(m,type='own'){
     if(type==='undo')redo.push(undo.pop())
     else if(type==='redo')undo.push(redo.pop())
     else{undo.push(m);redo=[]}
-    s=turn(start,m);steps.push(m)
-    if(follow){
-      let at=follow.expected.indexOf(s,Math.max(0,follow.n-1))
-      if(at<0){follow=null;notify('转法发生变化。已保留你的操作，示范会按新状态计算。')}
-      else if(at===follow.path.length){follow=null;if(s!==home)notify('这一组完成了，试着自己找下一块。')}
-      else follow.n=at
-    }
-    logMove(m,Math.max(0,order),s===home,type==='assist')
-    sync()
-    if(s===home)doneNote=setTimeout(()=>summary(true),450)
+    applyMove(m,type,true)
   }
   anim=requestAnimationFrame(animate)
 }
 function followSteps(group){
+  if(group.origin!==s)return notify('魔方已经转动，请按新状态查看下一步。')
   if(sample())enterPractice(s,'从实拍接手')
   follow=group;sync(true,true)
 }
@@ -338,7 +358,7 @@ function preferences(){
   dialog('陪练设置',
     '<div class="setting"><div><strong>自动高亮</strong><small>随转动更新，每 3 秒复查一次重点块。</small></div><input type="checkbox" id="checkLight" '+(settings.light?'checked':'')+'></div>'+
     '<div class="setting"><div><strong>实拍回放速度</strong><small>只影响内置示例。</small></div><select id="rateChoice">'+[.25,.5,.75,1,1.5,2].map(x=>'<option '+(settings.rate===x?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')+'</select></div>'+
-    '<div class="note"><b>本机识别</b><p>自动扫描会在本机识别魔方的六面。也可以逐面拍照、手动修正和按键记步。</p><p>教练根据当前魔方状态在本地回答常见问题。未连接大模型。</p></div>'+
+    '<div class="note"><b>本机识别</b><p>扫描后相机自动记步。请尽量让两个面入镜，转完稍停。换握不会记步，长时间遮挡可能需要重新扫描。关闭相机后可以手动记步。</p><p>教练根据当前魔方状态在本地回答常见问题。未连接大模型。</p></div>'+
     '<div class="actions"><button data-action="controls" class="light">转动说明</button><button id="savePrefs" class="primary">保存设置</button></div>')
   $('savePrefs').onclick=()=>{settings.light=$('checkLight').checked;settings.rate=Number($('rateChoice').value);setRate();paint();sync();close()}
 }
@@ -351,7 +371,11 @@ function setMethod(c){
   close()
   if(method===c)return
   method=c;settings.method=method;save()
-  if(!sample())enterPractice(s,courseNames[c],{stream:actual})
+  if(live()){
+    follow=null;steps=[];undo=[];redo=[];manualStart=s
+    newSession(s,method,courseNames[c])
+    sync(true,true)
+  }else if(!sample())enterPractice(s,courseNames[c])
   else sync(true,true)
   clearChat()
 }
@@ -367,15 +391,24 @@ function toggleFull(){
   b.setAttribute('aria-label',b.title)
   removeCustomBox()
 }
-function endCamera(){
+function releaseCamera(){
+  tracking?.stop();tracking=null
   if(!actual)return
-  actual.getTracks().forEach(t=>t.stop());actual=null;$('live').srcObject=null
+  for(const track of actual.getTracks()){track.onended=null;track.stop()}
+  actual=null;$('live').srcObject=null
+}
+function endCamera(note='已关闭摄像头，保留当前魔方和练习记录。'){
+  if(!actual)return
+  releaseCamera()
   source='manual';removeCustomBox();sync(true)
-  notify('已关闭摄像头，保留当前魔方和练习记录。')
+  if(note)notify(note)
 }
 function showScan(){
-  if(live())endCamera()
-  scan({media,state:s,onFinish:(state,stream)=>{enterPractice(state,'六面建模练习',{stream});if(stream&&s!==home)notify('六面已建模 · 54 格通过检查')}})
+  if(live())endCamera('')
+  scan({media,state:s,onFinish:(state,stream,context)=>{
+    enterPractice(state,stream?'相机陪练':'六面建模练习',{stream,context})
+    if(stream)notify('六面建模完成。每拧一步稍停，让相机看清。')
+  }})
 }
 const actions={
   daily,coach:()=>{if(document.body.classList.contains('big'))toggleFull();else lessons()},
@@ -388,10 +421,10 @@ const actions={
   zoom:()=>{workspace.classList.toggle('zoom');removeCustomBox()},
   pip:()=>{model.hidden=!model.hidden;workspace.querySelector('[data-action=pip]').setAttribute('aria-pressed',!model.hidden)},
   play:togglePlay,prev:()=>seek(stepIndex-1),next:()=>seek(stepIndex+1),
-  practice:()=>sample()?enterPractice(s,'从实拍接手'):record()?.done?enterPractice(manualStart,record().label):summary(),
+  practice:()=>{if(live())endCamera('');return sample()?enterPractice(s,'从实拍接手'):record()?.done?enterPractice(manualStart,record().label):summary()},
   undo:()=>undo.length&&turnBy(inverse(undo.at(-1)),'undo'),redo:()=>redo.length&&turnBy(redo.at(-1),'redo'),
   hint:askForHint,context:()=>inspect(read),goal:()=>inspect(read,true),chatReset:clearChat,mic:dictate,
-  controls,assist:()=>follow&&turnBy(follow.path[follow.n],'assist'),endFollow:()=>{follow=null;sync()},
+  controls,assist:()=>follow&&turnBy(follow.partial||follow.path[follow.n],'assist'),endFollow:()=>{follow=null;sync()},
   returnSample:()=>{close();if(hasDemo)enterSample();else{endCamera();showScan()}},
   desk:()=>source!=='manual'&&enterPractice(s,'自主练习'),
   shuffle:()=>{let a=home,prev;for(let i=0;i<18;i++){const f=[...FACES].filter(x=>x!==prev)[Math.floor(Math.random()*(prev?5:6))];prev=f;a=turn(a,f+['',"'",'2'][Math.floor(Math.random()*3)])}enterPractice(a,'自由打乱')},
@@ -474,4 +507,4 @@ setInterval(()=>{
   if(duration()%5===0)save()
 },1000)
 document.onvisibilitychange=()=>{if(document.hidden){pause();save()}}
-window.addEventListener('pagehide',()=>{pause();save();actual?.getTracks().forEach(t=>t.stop())})
+window.addEventListener('pagehide',()=>{pause();save();endCamera('')})

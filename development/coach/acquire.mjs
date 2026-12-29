@@ -37,9 +37,15 @@ export function cameraStage({body,drawFaces,start,edit}){
   }
   async function enable(){
     const btn=$('begin360')
-    btn.disabled=true;btn.textContent='等待摄像头授权…'
+    btn.disabled=true;btn.textContent='正在加载识别模型，请先别转动…'
     try{
       if(!navigator.mediaDevices?.getUserMedia)throw Error('当前浏览器没有开放摄像头，请在 Chrome 或 Edge 中直接打开本页。')
+      // Finish the one-time CPU model setup before the user starts presenting
+      // the cube. Otherwise the first two faces can be lost during startup.
+      vision=new Vision()
+      await vision.start()
+      if(disposed)return
+      btn.textContent='等待摄像头授权…'
       const src=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false})
       if(disposed){src.getTracks().forEach(t=>t.stop());return}
       stream=src
@@ -52,7 +58,6 @@ export function cameraStage({body,drawFaces,start,edit}){
       const video=$('autoVideo')
       video.srcObject=stream
       model=renderer($('scanCube'))
-      vision=new Vision()
       $('restart360').disabled=true
       $('restart360').onclick=async()=>{
         stopWatch?.();reset()
@@ -70,7 +75,7 @@ export function cameraStage({body,drawFaces,start,edit}){
         dispose();edit(state)
       }
       reset()
-      await Promise.all([video.play(),vision.start()])
+      await video.play()
       if(disposed||initiating!==generation)return
       $('restart360').disabled=false
       stopWatch=watch(video,vision,accept,err=>fail('识别中断。'+err.message))
@@ -134,8 +139,7 @@ export function cameraStage({body,drawFaces,start,edit}){
     if(info.done){
       committed=true;stopWatch?.()
       stream.getVideoTracks()[0].onended=null
-      vision.close()
-      start(info.state,stream)
+      start(info.state,stream,{vision,reference:scanner.reference,prior:scanner.prev})
     }
   }
   welcome()

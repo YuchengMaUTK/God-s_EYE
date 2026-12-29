@@ -75,6 +75,8 @@ export class Observer {
     const a=new Assets(entries)
     this.net=new Network(a)
     await Promise.all([this.engine.start(a),this.net.start('wasm','A')])
+    // Warm up the graph without reading or retaining a frame from the camera.
+    await this.net.run('A',[new Uint8ClampedArray(192*192*4)])
     this.reset()
     return this.net.describe()
   }

@@ -25,6 +25,22 @@ node coach/test/scans.mjs
 node coach/test/camera-flow.mjs
 npm run build:coach -- --no-demo --from-page
 node coach/test/camera-flow.mjs --standalone --mobile
+node --test coach/test/*.test.mjs
+node coach/test/capture-turns.mjs
+node coach/test/turns-replay.mjs
+node coach/test/camera-steps.mjs
+node coach/test/camera-steps.mjs --mobile --finish
 ```
 
 浏览器测试使用页面真实识别程序，把合成图或指定录像放进虚拟摄像头，不访问物理摄像头。合成测试包含不同打乱、复原态、遮挡、光照变化和看不到两极的水平展示。用 `node coach/test/capture-real.mjs <开拧前录像.mp4> <参考.json>` 可测试自己的录像。脚本在建模结束后才读取参考中的 scramble 比对。请勿提交私人视频、实拍帧、测试缓存及构建产物。
+
+## 实时转动
+
+扫描后保持魔方在镜头内，露出两个或三个面，每转一步稍停。右侧模型保持自己的观察角度，可以拖动，不会因为手上翻转整颗魔方而记一步。相机模式自动记步，关闭相机后可以用按键继续。误差持续时按「重扫」，之前已确认的动作仍在学习档案中。
+
+- 只传递扫描后的固定色心状态、颜色参考和末次朝向。扫描和练习共享相机与推理进程。相机输入与示例录像、动作示范、聊天完全隔离。
+- 对每次观测比较不动和 18 种外层动作在 24 种整方朝向下的贴纸颜色。跨画面确认后才更新模型，刻意跳过遮挡和重复时间戳。短时遮挡后允许联合核对两步。证据不足、两个动作无法区分时保留原状态。只看到一格变化时，额外检查之前是否看清相同位置和后续多帧支持。
+- 练习按白顶绿前的固定中心记号记录。一个半转和两个同方向四分之一转视作等价，跟练允许从两个方向完成半转。计算不使用预期动作、打乱公式或假设的复原终点。
+- 当前以初学者每秒一两步为目标。快速连拧、遮挡期间转多步、单色面的背后变化可能漏记。暂不单独识别中层和宽转的手法。中途不要在后台转动，切换标签页时不会采集。
+
+可运行 `node coach/test/live-video.mjs <录像.mp4> <参考.json> <播放倍率>`。该测试走实际摄像头界面，结束后才读参考文件的 scramble 和 event_frames。使用历史复盘结果时，只能证明两种识别记录一致。
