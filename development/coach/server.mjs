@@ -6,7 +6,9 @@ import {readFileSync,existsSync} from 'node:fs'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {execFile} from 'node:child_process'
+import {parseEnv} from 'node:util'
 import {requestTutor} from './tutor.mjs'
+import {configureNetwork} from './network-route.mjs'
 
 const host='127.0.0.1'
 const maximum=16384
@@ -65,8 +67,11 @@ export function coachServer({html,key,send}){
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   const local=fileURLToPath(new URL('../.env.local',import.meta.url))
-  if(existsSync(local))process.loadEnvFile(local)
-  const key=process.env.OPENAI_API_KEY
+  // Read a single setting. Do not export the file into the environment
+  // inherited by a browser or by any other helper process.
+  const key=process.env.OPENAI_API_KEY?.trim()||
+    (existsSync(local)?parseEnv(readFileSync(local,'utf8')).OPENAI_API_KEY:undefined)
+  if(key?.trim())configureNetwork()
   const path=new URL('../dist/GodsEye-Coach.html',import.meta.url)
   if(!existsSync(path))throw Error('请先在 development 运行 npm run build:coach。')
   const server=coachServer({html:readFileSync(path,'utf8'),key})
@@ -81,7 +86,8 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
     console.log(key?.trim()?'已读取本机配置，在教练栏手动开启 AI。':'未配置 AI，本地教练可正常使用。')
     console.log('按 Ctrl+C 停止服务。')
     if(process.platform==='win32'&&process.argv.includes('--open')){
-      execFile('rundll32.exe',['url.dll,FileProtocolHandler',address],{windowsHide:true},err=>{
+      const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^OPENAI_/i.test(k)))
+      execFile('rundll32.exe',['url.dll,FileProtocolHandler',address],{windowsHide:true,env},err=>{
         if(err)console.log('请在浏览器中打开上方的本机网址。')
       })
     }

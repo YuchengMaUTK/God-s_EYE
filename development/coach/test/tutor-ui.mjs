@@ -22,8 +22,10 @@ async function send(url,options){
     options.signal.addEventListener('abort',()=>{cancelled=true;reject(Error('obsolete'))},{once:true})
   })
   if(records.length===3)return new Response('internal message',{status:429})
-  return Response.json({status:'completed',output:[{type:'message',role:'assistant',
-    content:[{type:'output_text',text:'离线接口测试 <img src=x> 按白顶绿前观察。'}]}]})
+  return Response.json({status:'completed',model:'gpt-6.3-astra',usage:{input_tokens:506,output_tokens:78,
+    input_tokens_details:{cached_tokens:0},output_tokens_details:{reasoning_tokens:12}},
+    output:[{type:'message',role:'assistant',
+    content:[{type:'output_text',text:'**离线接口测试** <img src=x> 按白顶绿前观察。'}]}]})
 }
 const server=coachServer({html,send,key:'loopback-fixture-only'})
 const local=coachServer({html})
@@ -93,6 +95,11 @@ try{
   assert.equal(Object.values(context.六面贴纸).join(''),colors(scrambled))
   assert(context.当前关注.length>0)
   assert.equal(await page.$('.aiAnswer img'),null)
+  assert.equal(await page.$eval('.aiAnswer strong',e=>e.textContent),'离线接口测试')
+  assert.match(await page.$eval('.aiAnswer .usageLine summary',e=>e.textContent),/584 tokens · 约 \$0\.0072/)
+  await click('.aiAnswer .usageLine summary')
+  await page.waitForSelector('.aiAnswer .usageLine[open] div',{visible:true})
+  assert.match(await page.$eval('.aiAnswer .usageLine div',e=>e.textContent),/输入 506.*输出 78，其中推理 12/)
   assert.match(await page.$eval('.aiAnswer',e=>e.textContent),/<img src=x>/)
   assert.equal(records[0].input.length,2)
   assert(!JSON.stringify(records[0]).includes('哪个是棱块'))
@@ -116,10 +123,17 @@ try{
   assert.equal(records.at(-1).input.length,2)
   await page.setViewport({width:390,height:844})
   await click('#coachMode')
+  assert.match(await page.$eval('#usageTotal',e=>e.textContent),/2 次 · 1168 tokens · 约 \$0\.0143/)
   await click('#changeMode')
   await ask('我该怎么做？')
   assert.equal(records.length,4)
   assert.equal(await page.$eval('body',e=>e.scrollWidth<=innerWidth+1),true)
+  await page.reload()
+  await page.waitForSelector('#coachMode')
+  assert.equal(await page.$eval('#coachMode',e=>e.textContent),'开启 AI')
+  await page.evaluate(()=>document.getElementById('coachMode').click())
+  assert.equal(await page.$('#usageTotal'),null)
+  assert.equal(records.length,4)
   assert.deepEqual(network,[])
   assert.deepEqual(errors,[])
   console.log('PASS no-key/offline, opt-in, webcam scan to AI context, follow-up, state change abort, fallback, new thread, mobile, no external network')

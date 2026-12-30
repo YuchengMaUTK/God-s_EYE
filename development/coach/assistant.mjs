@@ -3,6 +3,29 @@ import {$,close,dialog,icon} from './ui.mjs'
 const session=document.querySelector('meta[name="coach-session"]')?.content
 const available=!!session&&session!=='off'&&location.hostname==='127.0.0.1'
 let enabled=false,pending=null,history=[]
+const totals={answers:0,tokens:0,usd:0,priced:true}
+const cost=usd=>usd==null?'':' · 约 $'+usd.toFixed(4)
+function tally(u){
+  totals.answers++
+  totals.tokens+=u.input+u.output
+  if(u.usd==null)totals.priced=false
+  else totals.usd+=u.usd
+}
+function usageLine(el,u,ms){
+  const info=document.createElement('details')
+  info.className='usageLine'
+  const label=document.createElement('summary')
+  label.textContent=(ms/1000).toFixed(1)+' 秒 · '+(u.input+u.output)+' tokens'+cost(u.usd)
+  const detail=document.createElement('div')
+  detail.textContent='输入 '+u.input+'，其中缓存读取 '+u.read+'、写入 '+u.write+'。输出 '+u.output+
+    (u.reasoning==null?'。':'，其中推理 '+u.reasoning+'。')+
+    (u.usd==null?'此请求仅显示用量。':'费用按标准价估算。')+'点击教练模式按钮查看本页累计。'
+  info.append(label,detail)
+  info.ontoggle=()=>{if(info.open)info.scrollIntoView({block:'nearest'})}
+  el.append(info)
+  const area=$('messages')
+  area.scrollTop=area.scrollHeight
+}
 export const usingAI=()=>enabled
 export const waiting=()=>!!pending
 const errors={
@@ -14,7 +37,8 @@ const errors={
   origin:'本机服务已重启，请刷新页面。',
   invalid_request:'提问或魔方数据需要核对。',
   not_configured:'本机尚未配置 AI。',
-  timeout:'AI 回答超时，请稍后再试。'
+  timeout:'AI 回答超时，请稍后再试。',
+  network:'无法连接 OpenAI，请检查本机网络或代理后重启陪练服务。'
 }
 function refresh(){
   const el=$('coachMode')
@@ -60,6 +84,7 @@ export function setupTutor(){
     dialog('魔方教练','<div class="note"><b>GPT-6.3 Astra · 中等思考强度</b><p>'+notice+
       '</p></div><p>随问题发送当前六面状态、练习阶段、点选和高亮块、最近 6 步，以及本轮至多 2 组 AI 问答。请勿在问题中包含个人隐私或密钥。</p>'+
       '<p>不会发送相机画面、原始录音或个人档案。AI 负责讲解，转动和示范由本机程序计算。</p>'+
+      (totals.answers?'<div class="note" id="usageTotal"><b>本页用量 · '+totals.answers+' 次 · '+totals.tokens+' tokens'+cost(totals.priced?totals.usd:null)+'</b><p>仅计入接口已返回的用量。按标准短上下文价格估算，刷新清零。中断请求可能另计，以平台账单为准。</p></div>':'')+
       '<div class="actions"><button class="light" id="keepMode">取消</button><button class="primary" id="changeMode">'+(enabled?'切回本地':'开启 AI')+'</button></div>')
     $('keepMode').onclick=close
     $('changeMode').onclick=()=>{forgetTutor();enabled=!enabled;refresh();close()}
@@ -80,10 +105,12 @@ export async function askTutor(question,{read,bubble,local,onDone}){
   const body=JSON.stringify({question,state:state.s,method:state.method,recent:state.steps.slice(-6),
     focus:state.focus,selected:state.selected,history})
   const timer=setTimeout(()=>req.abort.abort(),50000)
+  const start=performance.now()
   try{
     const response=await fetch('/api/coach',{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
       headers:{'Content-Type':'application/json','X-Coach-Session':session},signal:req.abort.signal,body})
     const result=await response.json()
+    if(result.usage)tally(result.usage)
     if(pending!==req)return
     watchTutor()
     if(pending!==req)return
@@ -92,7 +119,19 @@ export async function askTutor(question,{read,bubble,local,onDone}){
     req.box.remove()
     const action=state.selected?['placement','对照归位位置']:state.p<0?['context','查看六面']:
       /怎么转|不会|下一步|示范|转法|怎么做/.test(question)?['hint','看动作示范']:['orient','看向重点块']
-    bubble(result.answer,action).classList.add('aiAnswer')
+    const el=bubble(result.answer,action)
+    el.classList.add('aiAnswer')
+    // Interpret emphasis only. Model output remains text, never executable HTML.
+    const text=el.firstChild
+    if(text?.nodeType===Node.TEXT_NODE&&result.answer.includes('**')){
+      text.replaceWith(...result.answer.split(/(\*\*[^*\n]+\*\*)/g).map((part,i)=>{
+        if(i%2===0)return document.createTextNode(part)
+        const b=document.createElement('strong')
+        b.textContent=part.slice(2,-2)
+        return b
+      }))
+    }
+    if(result.usage)usageLine(el,result.usage,performance.now()-start)
   }catch(err){
     if(pending!==req)return
     req.box.remove()

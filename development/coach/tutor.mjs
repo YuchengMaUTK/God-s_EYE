@@ -1,6 +1,7 @@
 // Local computation is authoritative for state, moves and lesson progress.
 // Only this server-side adapter makes requests. It never receives a frame.
 import {FACES,checkState,stageOf,tracks,progress,colors,names,faceName,courseNames,locate} from './cube.mjs'
+import {measureUsage} from './usage.mjs'
 
 export const model='gpt-6.3-astra'
 const coachInstructions=[
@@ -66,14 +67,16 @@ export async function requestTutor(data,{key,send=fetch,signal}){
       return {status:502,error}
     }
     const result=await res.json()
-    if(result.status!=='completed')return {status:502,error:'incomplete'}
+    const usage=measureUsage(result),meter=usage?{usage}:{}
+    if(result.status!=='completed')return {status:502,error:'incomplete',...meter}
     // Responses may include reasoning items. Only return the assistant's final plain text.
     const answer=result.output?.filter(x=>x.type==='message'&&x.role==='assistant'&&x.phase!=='commentary')
       .flatMap(m=>m.content||[]).filter(c=>c.type==='output_text'&&typeof c.text==='string')
       .map(c=>c.text).join('\n').trim()
-    if(!answer)return {status:502,error:'incomplete'}
-    return {status:200,answer}
-  }catch{
-    return {status:502,error:deadline.aborted?'timeout':'unavailable'}
+    if(!answer)return {status:502,error:'incomplete',...meter}
+    return {status:200,answer,...meter}
+  }catch(err){
+    const network=['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ECONNRESET','UND_ERR_CONNECT_TIMEOUT','ETIMEDOUT'].includes(err?.cause?.code)
+    return {status:502,error:deadline.aborted?'timeout':network?'network':'unavailable'}
   }
 }

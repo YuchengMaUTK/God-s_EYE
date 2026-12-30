@@ -65,4 +65,25 @@ node coach/test/camera-steps.mjs --mobile --finish
 
 状态改变、切换练习或开启新对话时取消等待中的回答。模型只能显示文本，不能直接操作魔方。动作和示范继续由本机计算。接口不可用时明确提示，并由本地教练回答。相机识别随时可以继续。
 
-`node --test coach/test/*.test.mjs` 和 `node coach/test/tutor-ui.mjs` 使用本机回环地址及模拟的上游响应，不读取真实密钥，不产生 API 费用。后者需要先构建无示例版。它检查摄像头建模后的提问、上下文、旧回答取消、故障回退和手机宽度。真实模型验证须在完成 API 配置后另行进行。
+本机的 `.env.local` 是明文文件。只在自己的设备上使用，分享项目时请走 Git，勿直接压缩整个工作目录。更新项目后请再次运行 `npm run build:coach`，重启本机服务。
+
+在 Windows 上使用代理时建议使用已验证的 Node.js 24.14。服务优先遵循进程的 HTTPS 代理配置。缺少该配置时，只会尝试 Windows 为 OpenAI 地址选用的本机回环代理，不改系统设置。若希望强制直连，可在启动服务的终端设置 `NODE_USE_ENV_PROXY=0`。
+
+### 问答用量
+
+展开每条 AI 回答下的用量，可查看等待时长、输入、输出、推理和缓存用量。点击教练栏的「AI 已开启」可查看本页汇总。新建对话继续累计，刷新页面后清零。推理 token 已计入输出。费用按 [OpenAI 标准短上下文价格](https://developers.openai.com/api/docs/pricing) 估算，费率与核对日期见 `coach/usage.mjs`。页面只统计收到用量数据的请求，已发送但中途取消的请求可能仍计费。账户实际用量请查 [OpenAI 平台](https://platform.openai.com/usage)。
+
+### 验证教练
+
+以下检查使用模拟响应，不读取真实密钥，不产生 API 费用。浏览器测试需要先构建无示例版。
+
+```sh
+npm run build:coach -- --no-demo --from-page
+node --test coach/test/*.test.mjs
+node coach/test/tutor-ui.mjs
+node coach/test/astra-guidance.mjs
+```
+
+在最后一条命令后加 `--live` 才会调用真实模型，连续提问四次。程序从虚拟相机建模并识别 R、R′、F′、D′，核对发出的状态、最近动作、请求配置和接口用量。阅读回复时依次检查白十字 2/4、3/4、4/4 和最终 54/54。接口正常返回并不能证明回答内容正确。
+
+如需验证实拍，运行 `node coach/test/astra-guidance.mjs --video <片段.mp4> <复盘.json>`。以四分之一速度播放到虚拟相机，录完才读历史复盘的 `scramble` 和 `event_frames` 核对初态与动作。仅对最后一个局面提问一次，默认离线，带 `--live` 时使用真实 API。若该局面恰好只差一条白绿棱，且 F、F′、F2 中只有一个能完成白十字，可加 `--front-check` 对照本机示范与三种试转结果。日志和截图用于本地人工核对，勿分享私人画面。
