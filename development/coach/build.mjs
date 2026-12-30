@@ -28,6 +28,16 @@ function asset(name){
 }
 const files={}
 for(const f of runtime.slice(1))files[f]=pack(asset(f))
+const legacy=process.argv.includes('--legacy')
+if(legacy){
+  const frozen={
+    'legacy-colour.onnx':{size:33667,sha256:'9419e47c2708721f4e5e0adb2130894d17ab007f046aa6c9b417edecf423fd96'},
+    'legacy-seg.onnx':{size:11466665,sha256:'510be24a2856a56ea7bdc3bb98482af0ed07c8810b70489a9ae05c26527846df'}
+  }
+  for(const [name,meta] of Object.entries(frozen)){
+    files[name]=pack(check(name,read('assets/coach/'+name),meta))
+  }
+}
 const worker=textWorker()
 async function textWorker(){return asset('ort.js').toString('utf8')+'\n'+await bundle('coach/vision/worker.mjs')}
 const demoDir='assets/coach/'
@@ -64,6 +74,6 @@ const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','r
  .replace('/*BUNDLE*/',()=>app.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 if((html.match(/<script\b/gi)||[]).length!==4||(html.match(/<\/script>/gi)||[]).length!==4)throw Error('页面打包出错')
 mkdirSync('dist',{recursive:true})
-const path='dist/GodsEye-Coach'+(process.argv.includes('--no-demo')?'-standalone':'')+'.html'
+const path='dist/GodsEye-Coach'+(legacy?'-legacy':'')+(process.argv.includes('--no-demo')?'-standalone':'')+'.html'
 writeFileSync(path,html)
 console.log(path,Buffer.byteLength(html),real?'含本地示例':'仅陪练')

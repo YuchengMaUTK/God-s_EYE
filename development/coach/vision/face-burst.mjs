@@ -56,6 +56,12 @@ function steady(a,b){
 export class FaceBurst{
   recent=[]
   note='请把魔方的一面朝向镜头'
+  constructor(slowCamera=false){
+    // Still compare two distinct, geometrically steady observations. The
+    // timestamp refers to exposure, never to the time inference completed.
+    this.gapMs=slowCamera?1050:460
+    this.waitMs=slowCamera?1350:320
+  }
   add(face,now){
     const last=this.recent.at(-1)
     if(last&&now<=last.time)return
@@ -64,16 +70,16 @@ export class FaceBurst{
       this.recent=[]
       return
     }
-    if(last&&(now-last.time>460||!steady(last,face)))this.recent=[]
+    if(last&&(now-last.time>this.gapMs||!steady(last,face)))this.recent=[]
     this.recent.push({...face,time:now})
-    this.recent=this.recent.filter(v=>now-v.time<=820).slice(-8)
+    this.recent=this.recent.filter(v=>now-v.time<=Math.max(820,this.gapMs)).slice(-8)
     this.note='请稳住这一面'
   }
   get ready(){
     return this.recent.length>=2&&this.recent.at(-1).time-this.recent[0].time>=75
   }
   needsLastFrame(deadline,pending,now){
-    if(now<deadline||now-deadline>=320||pending==null||pending>deadline||deadline-pending>=440)return false
+    if(now<deadline||now-deadline>=this.waitMs||pending==null||pending>deadline||deadline-pending>=440)return false
     return !this.ready||deadline-this.recent.at(-1).time>310||!this.recent.some(f=>f.photo)
   }
   finish(now,previous){
@@ -95,6 +101,7 @@ export class FaceBurst{
       return {rgb,p:i===4?centreVote(evidence,rgb):evidence,w:cell.w,samples}
     })
     const shot={cells,photo:best.photo,colors:codeOf(cells),confirmed:false}
+    if(best.captureId!=null)shot.captureId=best.captureId
     const index=previous.findIndex(other=>other&&duplicate(shot,other))
     if(index>=0)return {error:'和第 '+(index+1)+' 面重复了，请换一个中心颜色'}
     return {shot}
@@ -127,5 +134,18 @@ export function classifyBatch(shots){
       return conf>.4?best:'-'
     }).join('')
     shot.checked=true
+    if(shot.legacy){
+      shot.coach=shot.colors
+      chooseReading(shot,'native')
+    }
   }
+}
+
+// Keep manual corrections even if the user compares all three readings.
+export function chooseReading(shot,mode){
+  const source=mode==='coach'?shot.coach:shot.legacy[mode].map(v=>v.colour).join('')
+  const colors=Array.from(source,(v,i)=>shot.edits?.[i]??v).join('')
+  if(colors!==shot.colors)shot.confirmed=false
+  shot.mode=mode
+  shot.colors=colors
 }

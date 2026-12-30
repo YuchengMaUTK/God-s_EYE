@@ -90,7 +90,7 @@ export function cameraStage({body,nav,start}){
     if(!healthy(stream))return connect(index)
     const rev=change('capture'),replacing=shots.length===6
     target=index;paused=false
-    let deadline=0,burst,round=0,feedback=0,pending=null
+    let deadline=0,burst,round=0,feedback=0,pending=null,checkingColour=false
     const alive=()=>!closed&&rev===revision
     function waitForPicture(){
       clearTimeout(delay)
@@ -126,15 +126,30 @@ export function cameraStage({body,nav,start}){
         replacing?'只替换第 '+(target+1)+' 面，其他照片和改色会保留。':target?'换一种中心颜色，停稳等对勾。':'正对镜头，网格会自动跟随。')
     }
     function resetTimer(now){
-      burst=new FaceBurst();round++;deadline=now+seconds*1000
+      burst=new FaceBurst(vision.legacy);round++;deadline=now+seconds*1000
       $('shotCountdown').textContent=seconds
       panel.style.setProperty('--remaining','100%')
     }
-    function advance(now){
+    async function advance(now){
       const old=target
       // Judge freshness at shutter time. Do not use a late image taken after
       // the signal, or old data after a long stall.
-      const result=burst.finish(now-deadline<380?deadline:now,shots.map((s,i)=>i===target?null:s))
+      const result=burst.finish(now-deadline<burst.waitMs+60?deadline:now,shots.map((s,i)=>i===target?null:s))
+      if(result.shot?.captureId!=null){
+        const seq=++round
+        checkingColour=true
+        badge.textContent='画面已锁定'
+        status('wait','正在用旧 A 取色','拍摄已完成，正在检查这九格。')
+        $('shotCountdown').innerHTML=icon('focus')
+        try{
+          result.shot.legacy=await vision.recolour(result.shot.captureId)
+        }catch(e){
+          if(alive()&&seq===round)failure(e.message)
+          return false
+        }finally{checkingColour=false}
+        if(!alive()||paused||seq!==round)return false
+        now=performance.now()
+      }
       resetTimer(now)
       badge.classList.remove('goodFace')
       if(result.error){
@@ -158,18 +173,20 @@ export function cameraStage({body,nav,start}){
         delay=setTimeout(()=>{if(alive())review(replacing?old:0)},1000)
       }else feedback=now+1190
     }
-    function frame(now){
+    async function frame(now){
       if(!alive()||paused||phase!=='capture')return
       // A slow device can still be reading the last frame at the signal.
-      // If we lack fresh evidence, give that same frame up to 320 ms to
-      // arrive. Clear shots keep their normal three-second cadence.
+      // Wait only for a frame captured before the countdown expired.
+      // Clear shots keep their normal three-second cadence.
       if(pending?.seq===round&&burst.needsLastFrame(deadline,pending.at,now)){
         panel.style.setProperty('--remaining','0%')
         tick=requestAnimationFrame(frame)
         return
       }
-      if(now>=deadline)advance(now)
-      if(phase!=='capture')return
+      if(now>=deadline){
+        if(await advance(now)===false||!alive()||paused||phase!=='capture')return
+        now=performance.now()
+      }
       if(feedback&&now>=feedback){feedback=0;readyNote()}
       const left=Math.max(1,Math.min(seconds,Math.ceil((deadline-now)/1000)))
       if($('shotCountdown').textContent!==String(left))$('shotCountdown').textContent=left
@@ -183,6 +200,7 @@ export function cameraStage({body,nav,start}){
       $('shotCountdown').innerHTML=icon('focus')
       status('wait','相机准备中','看到数字 3 后开始倒数。')
       const reader={read:async(v,t)=>{
+        if(checkingColour)return {seq:-1}
         const at=performance.now(),seq=round
         const token=pending={at,seq}
         try{
