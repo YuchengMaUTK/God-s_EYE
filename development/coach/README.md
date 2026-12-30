@@ -19,7 +19,7 @@ npm run build:coach
 
 ## 旧版 A 取色对照
 
-本地有旧管线资产时可以单独构建 `dist/GodsEye-Coach-legacy.html`。普通陪练、日常练习和默认本机服务均继续使用原文件。这个试用页按单面检测结果自动选择最清晰的一帧，锁定后用旧版分割模型读取当时的整张画面。分割和颜色计算完成后开始下一面的倒数。旧模型只在每面拍好后运行，不参与练习时的转动跟踪。
+本地备齐两份旧模型时，普通陪练与本机服务默认使用旧 A 等比取色。程序自动选择清晰的一帧，锁定后用旧版分割模型读取当时的整张画面。分割和颜色计算完成后开始下一面的倒数。旧模型只在每面拍好后运行，不参与练习时的转动跟踪。缺少两份模型中的任何一份，或者构建时指定 `--coach-only`，普通构建沿用陪练多帧方案。另加 `--legacy` 可强制检查两份模型并单独输出 `dist/GodsEye-Coach-legacy.html`。日常练习不受影响。
 
 核对照片时，选择九宫格上方的取色方式。默认「旧 A · 等比」保留外接框的长宽比，另有「旧 A · 正方形」把同一块带掩码的局部图轻微拉伸到 64 × 64。「陪练 · 多帧」可切回原有多帧与六面校色结果。切换只影响当前面，保留已手动选过的颜色。问号表示旧 A 选择了不确定、最高分小于 0.7 或可见区域不足。旧分割没找到魔方时可切换陪练多帧。
 
@@ -30,6 +30,7 @@ npm run build:coach
 ```sh
 python -B coach/tools/export-legacy-colour.py
 python -B coach/tools/export-legacy-seg.py
+node coach/build.mjs
 node coach/build.mjs --legacy
 node --test --test-concurrency=1 coach/test/legacy-colour.test.mjs coach/test/legacy-mask.test.mjs coach/test/face-scan.test.mjs
 node coach/test/legacy-camera.mjs

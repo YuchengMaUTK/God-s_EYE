@@ -1,7 +1,7 @@
 import {names} from './cube.mjs'
 import {$,icon} from './ui.mjs'
 import {Vision,watch} from './vision/camera.mjs'
-import {FaceBurst,classifyBatch,faceReference,duplicate} from './vision/face-burst.mjs'
+import {FaceBurst,classifyBatch,chooseReading,faceReference,duplicate} from './vision/face-burst.mjs'
 import {assemble,nextNeighbour} from './vision/face-order.mjs'
 import {supportedState} from './vision/face-match.mjs'
 import {drawOverlay,reviewFace,showPhoto,steps,strip,swatches,mini} from './face-view.mjs'
@@ -143,6 +143,7 @@ export function cameraStage({body,nav,start}){
         $('shotCountdown').innerHTML=icon('focus')
         try{
           result.shot.legacy=await vision.recolour(result.shot.captureId)
+          chooseReading(result.shot,'native')
         }catch(e){
           if(alive()&&seq===round)failure(e.message)
           return false

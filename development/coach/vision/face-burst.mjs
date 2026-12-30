@@ -125,7 +125,9 @@ export function faceReference(shots){
 }
 
 export function classifyBatch(shots){
-  const palette=faceReference(shots)
+  // The optional multi-frame reading has its own references. An abstention
+  // from the old model must not change its independent comparison.
+  const palette=faceReference(shots.map(s=>s.legacy&&!s.checked?{...s,colors:codeOf(s.cells)}:s))
   for(const shot of shots){
     if(shot.checked)continue
     shot.colors=shot.cells.map((q,i)=>{
