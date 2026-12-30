@@ -5,6 +5,18 @@ import {chooseReading} from './vision/face-burst.mjs'
 export const steps=at=>'<ol class="captureSteps">'+['拍摄六面','核对颜色','录入状态'].map((s,i)=>
   '<li class="'+(i<at?'past':i===at?'here':'')+'" '+(i===at?'aria-current="step"':'')+'><b>'+
     (i<at?icon('check'):i+1)+'</b>'+s+'</li>').join('')+'</ol>'
+export const slotOrder='UDFBRL'
+export function captureSlots(shots,target){
+  return '<div class="shotStrip colourSlots" aria-label="按中心色收集六面">'+Array.from(slotOrder,f=>{
+    const i=shots.findIndex(s=>s.colors[4]===f),shot=shots[i]
+    const state=target===i?'重拍中':shot?'已拍':'待拍'
+    const editable=shot&&shots.length<6
+    return '<button type="button" data-centre="'+f+'" '+(editable?'':'disabled')+
+      ' aria-label="'+names[f]+'色中心，'+state+(editable?'，点击修正中心色':'')+'" class="'+
+      (target===i?'current':shot?'done':'')+'"><span class="slotLabel"><b style="--centre:'+palette[f]+'"></b>'+
+      names[f]+'</span><em>'+(state==='已拍'?icon('check'):'')+state+'</em></button>'
+  }).join('')+'</div>'
+}
 export function strip(shots,current,interactive=false,flag=[]){
   return '<div class="shotStrip">'+Array.from({length:6},(_,i)=>{
     const s=shots[i],done=s&&(s.confirmed||!interactive)

@@ -1,4 +1,4 @@
-// Drive the same interface with a recording made at the three-second cadence.
+// Drive the same interface with a recording made at the five-second cadence.
 // This helper never receives the scramble, move record or expected colours.
 import {setVideo} from './harness.mjs'
 import {approveSix} from './face-camera.mjs'
@@ -27,12 +27,12 @@ export async function enterRecording(page,file,speed=1){
       const draw=()=>ctx.drawImage(v,0,0)
       draw()
       const id=setInterval(()=>{if(stream.active)draw();else clearInterval(id)},50)
-      // The first image primes the camera. Start playback on the first 3.
+      // The first image primes the camera. Start playback on the first 5.
       let running=false
       const observer=new MutationObserver(()=>{
         const stage=document.getElementById('scanBody')?.dataset.step
         if(!running&&stage==='capture'&&document.querySelector('#pauseShot:enabled')&&
-           document.getElementById('shotCountdown')?.textContent==='3'){
+           document.getElementById('shotCountdown')?.textContent==='5'){
           running=true;v.play()
         }
         const label=document.getElementById('shotVerdict')?.textContent
@@ -54,7 +54,7 @@ export async function enterRecording(page,file,speed=1){
     await new Promise(r=>setTimeout(r,4200))
     if(!await page.$('#approveFace')){
       console.log('Capture timeline',await page.evaluate(()=>scanEvents))
-      throw Error('录像结束，六面尚未拍齐。请用每 3 秒换面的录像。')
+      throw Error('录像结束，六面尚未拍齐。请用每 5 秒换面的录像。')
     }
   }
   await approveSix(page)

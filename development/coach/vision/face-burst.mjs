@@ -1,6 +1,6 @@
 // Work on a short window for the *current* countdown only. All positions are
 // normalised coordinates in the original video, with no digital mirroring.
-import {FACES} from '../cube.mjs'
+import {FACES,names} from '../cube.mjs'
 import {calibrated,describe,warmPair} from './evidence.mjs'
 import {rotateFace} from './face-order.mjs'
 
@@ -47,6 +47,31 @@ export function duplicate(shot,older){
   return false
 }
 
+// Both the live badge and the shutter use the same short, stable observation.
+function combine(rows,i){
+  const items=rows.map(f=>f.cells[i])
+  const p=Array(6).fill(0)
+  for(const c of items)for(let k=0;k<6;k++)p[k]+=c.p[k]*Math.max(.15,c.w)
+  const sum=p.reduce((a,b)=>a+b,0)
+  const rgb=[0,1,2].map(k=>median(items.map(c=>c.rgb[k])))
+  const evidence=p.map(v=>v/(sum||1))
+  // Keep independent colour samples for calibration without retaining frames.
+  const samples=items.map(({p,w,rgb})=>({p,w,rgb}))
+  return {rgb,p:i===4?centreVote(evidence,rgb):evidence,samples}
+}
+
+function centreOf(cell){
+  const {best,conf}=describe(cell.p)
+  return conf>.4?best:null
+}
+
+export function checkCentre(centre,previous,expected){
+  if(!centre)return '没看清中心色，请露出中心并保持不动'
+  if(previous.some(s=>s?.colors?.[4]===centre))return names[centre]+'色中心已拍过，请换一面'
+  if(expected&&centre!==expected)return '请展示'+names[expected]+'色中心的那一面'
+  return ''
+}
+
 function steady(a,b){
   const span=gap(a.grid[0],a.grid[15])
   if([0,3,12,15].some(i=>gap(a.grid[i],b.grid[i])>.093*span))return false
@@ -82,28 +107,27 @@ export class FaceBurst{
     if(now<deadline||now-deadline>=this.waitMs||pending==null||pending>deadline||deadline-pending>=440)return false
     return !this.ready||deadline-this.recent.at(-1).time>310||!this.recent.some(f=>f.photo)
   }
-  finish(now,previous){
+  get steadyRows(){
+    const last=this.recent.at(-1)
+    return this.recent.filter(f=>steady(last,f))
+  }
+  get centre(){
+    return this.ready?centreOf(combine(this.steadyRows,4)):null
+  }
+  finish(now,previous,expected){
     const last=this.recent.at(-1)
     if(!this.ready||now-last.time>440)return {error:last&&now-last.time>440?'画面更新太慢，请保持魔方不动':this.note}
-    const rows=this.recent.filter(f=>steady(last,f))
+    const rows=this.steadyRows
     const best=rows.filter(f=>f.photo).sort((a,b)=>b.quality-a.quality)[0]
     if(!best||rows.length<2||last.time-rows[0].time<75)return {error:'请保持不动，等镜头对焦'}
-    const cells=best.cells.map((cell,i)=>{
-      const items=rows.map(f=>f.cells[i])
-      const p=Array(6).fill(0)
-      for(const c of items)for(let k=0;k<6;k++)p[k]+=c.p[k]*Math.max(.15,c.w)
-      const sum=p.reduce((a,b)=>a+b,0)
-      const rgb=[0,1,2].map(k=>median(items.map(c=>c.rgb[k])))
-      const evidence=p.map(v=>v/(sum||1))
-      // warmPair needs independent samples of a sticker, not one averaged
-      // colour. Keep only the small readings, never references to the frames.
-      const samples=items.map(({p,w,rgb})=>({p,w,rgb}))
-      return {rgb,p:i===4?centreVote(evidence,rgb):evidence,w:cell.w,samples}
-    })
-    const shot={cells,photo:best.photo,colors:codeOf(cells),confirmed:false}
+    const cells=best.cells.map((cell,i)=>({...combine(rows,i),w:cell.w}))
+    const slot=centreOf(cells[4])
+    const error=checkCentre(slot,previous,expected)
+    if(error)return {error,repeat:!!slot&&previous.some(s=>s?.colors?.[4]===slot)}
+    const shot={cells,slot,photo:best.photo,colors:codeOf(cells),confirmed:false}
     if(best.captureId!=null)shot.captureId=best.captureId
     const index=previous.findIndex(other=>other&&duplicate(shot,other))
-    if(index>=0)return {error:'和第 '+(index+1)+' 面重复了，请换一个中心颜色'}
+    if(index>=0)return {error:'和第 '+(index+1)+' 面重复了，请换一个中心颜色',repeat:true}
     return {shot}
   }
 }
@@ -131,6 +155,7 @@ export function classifyBatch(shots){
   for(const shot of shots){
     if(shot.checked)continue
     shot.colors=shot.cells.map((q,i)=>{
+      if(i===4&&shot.slot)return shot.edits?.[4]??shot.slot
       const p=i===4?q.p:calibrated(q.p,q.rgb,palette)
       const {best,conf}=describe(p)
       return conf>.4?best:'-'
@@ -146,7 +171,8 @@ export function classifyBatch(shots){
 // Keep manual corrections even if the user compares all three readings.
 export function chooseReading(shot,mode){
   const source=mode==='coach'?shot.coach:shot.legacy[mode].map(v=>v.colour).join('')
-  const colors=Array.from(source,(v,i)=>shot.edits?.[i]??v).join('')
+  // The reader may abstain on the centre or mistake its logo for a sticker.
+  const colors=Array.from(source,(v,i)=>shot.edits?.[i]??(i===4?shot.slot??v:v)).join('')
   if(colors!==shot.colors)shot.confirmed=false
   shot.mode=mode
   shot.colors=colors

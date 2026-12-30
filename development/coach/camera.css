@@ -53,6 +53,30 @@
 .shotStrip button:not(:disabled):hover{border-color:var(--blue)}
 .shotStrip button>span:first-child{font-size:14px;font-weight:600;display:flex}
 .shotStrip em{font-size:12px;font-style:normal}
+.colourSlots .slotLabel,.colourSlots em{display:flex;align-items:center;gap:4px}
+.colourSlots .slotLabel{color:#263b58}
+.colourSlots .slotLabel b{width:17px;aspect-ratio:1;border-radius:50%;background:var(--centre);box-shadow:inset 0 0 0 1px #1d34583b}
+.colourSlots em i{width:14px;height:14px}
+.colourSlots button.live{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--pale)}
+.colourSlots button.repeat{color:#98400d;border-color:#e39232;background:#fff1dc}
+#faceFrame .glass.repeat{background:#9d4006ed}
+#faceFrame .slotEditor{position:absolute;inset:0;background:#142238;display:grid;justify-items:center;align-content:center;gap:12px;padding:10px}
+#faceFrame .slotEditor canvas{position:static;width:auto;height:clamp(84px,19vh,162px);border-radius:9px}
+#faceFrame .slotEditor .swatchSet{flex-wrap:wrap;justify-content:center;gap:5px}
+#faceFrame .slotEditor button{min-width:38px;min-height:38px;font-size:13px;background:white;color:#172947}
+#faceFrame .slotEditor button:hover{background:#e0edff}
+@media(max-width:700px){
+  .colourSlots .slotLabel b{width:13px}
+  .colourSlots .slotLabel,.colourSlots em{gap:2px}
+  .colourSlots button{padding:3px 1px}
+  .colourSlots em i{width:11px;height:11px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .colourSlots .slotLabel b{width:12px}
+  .colourSlots em i{display:none}
+  #faceFrame .slotEditor{gap:4px}
+  #faceFrame .slotEditor canvas{height:62px}
+}
 .shotTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:38px;aspect-ratio:1;gap:1px;padding:2px;background:#acb9cd;border-radius:5px}
 .shotTiles i{display:block;width:100%;height:100%;max-width:none;min-height:0;background:var(--tile);border-radius:1.5px}
 .facePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(15px,3.5vw,46px);margin:0 auto;width:min(100%,calc(clamp(188px,29dvh,274px)*2 + clamp(15px,3.5vw,46px)))}

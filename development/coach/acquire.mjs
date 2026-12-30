@@ -1,12 +1,12 @@
 import {names} from './cube.mjs'
 import {$,icon} from './ui.mjs'
 import {Vision,watch} from './vision/camera.mjs'
-import {FaceBurst,classifyBatch,chooseReading,faceReference,duplicate} from './vision/face-burst.mjs'
+import {FaceBurst,classifyBatch,faceReference,duplicate,checkCentre} from './vision/face-burst.mjs'
 import {assemble,nextNeighbour} from './vision/face-order.mjs'
 import {supportedState} from './vision/face-match.mjs'
-import {drawOverlay,reviewFace,showPhoto,steps,strip,swatches,mini} from './face-view.mjs'
+import {drawOverlay,reviewFace,showPhoto,steps,captureSlots,slotOrder,swatches,mini} from './face-view.mjs'
 
-const seconds=3
+const seconds=5
 const healthy=s=>s?.getVideoTracks().some(t=>t.readyState==='live')
 const hint='只翻整颗魔方，不拧单层。哪条边朝上都可以。'
 const closeTracks=s=>s?.getTracks().forEach(t=>{t.onended=null;t.stop()})
@@ -25,6 +25,7 @@ export function cameraStage({body,nav,start}){
     window.removeEventListener('pagehide',dispose)
     document.removeEventListener('visibilitychange',background)
     if(!handoff){vision?.close();closeTracks(stream)}
+    for(const shot of shots)shot.source?.image.close()
     shots=[]
     body.replaceChildren()
   }
@@ -41,7 +42,7 @@ export function cameraStage({body,nav,start}){
   function intro(msg=''){
     change('intro')
     body.innerHTML='<div class="scanWelcome"><div class="camera-symbol">'+icon('scan')+'</div>'+
-      '<h2>每 3 秒拍一面</h2><p>任选一面正对镜头。看见绿色对勾，再翻到另一种中心颜色。<br>'+hint+'</p>'+
+      '<h2>每 '+seconds+' 秒拍一面</h2><p>任选一面正对镜头。看见绿色对勾，再换一种待拍的中心色。<br>'+hint+'</p>'+
       steps(0)+'<p id="camError" class="warn" role="alert" hidden></p>'+
       '<button class="primary" id="enableCam">'+icon('cam')+'开始拍摄</button>'+
       '<small>标准三阶 · 仅在本机识别，照片核对后释放</small></div>'
@@ -90,7 +91,11 @@ export function cameraStage({body,nav,start}){
     if(!healthy(stream))return connect(index)
     const rev=change('capture'),replacing=shots.length===6
     target=index;paused=false
-    let deadline=0,burst,round=0,feedback=0,pending=null,checkingColour=false
+    let deadline=0,burst,round=0,feedback=0,pending=null,checkingColour=false,warning=''
+    const others=()=>shots.filter((s,i)=>i!==target)
+    const missing=()=>Array.from(slotOrder).filter(f=>!others().some(s=>s.colors[4]===f))
+    const expected=()=>replacing&&missing().length===1?missing()[0]:null
+    const remaining=()=>replacing&&expected()?'请展示'+names[expected()]+'色中心的那一面':'还缺'+missing().map(f=>names[f]).join('、')+'色中心'
     const alive=()=>!closed&&rev===revision
     function waitForPicture(){
       clearTimeout(delay)
@@ -104,16 +109,24 @@ export function cameraStage({body,nav,start}){
       '<canvas id="scanOverlay"></canvas><span class="glass" id="frameBadge">正在寻找魔方</span></div>'+
       '<div id="shotPanel" data-tone="wait"><div class="countRing"><b id="shotCountdown" aria-label="倒计时">'+icon('focus')+'</b></div>'+
       '<div id="shotSignal" role="status" aria-live="polite"><strong id="shotVerdict"></strong><p id="shotNote"></p></div></div></div>'+
-      '<div id="captureStrip"></div><div class="faceControls"><small>'+hint+'</small>'+
+      '<div id="captureStrip"></div><div class="faceControls"><small>'+(replacing?hint:'只翻整颗魔方。点已拍的色槽可改中心色。')+'</small>'+
       (replacing?'<button class="light" id="cancelShot">取消重拍</button>':'')+
       '<button class="light" id="pauseShot">'+icon('pause')+'暂停</button></div>'
     const video=$('camVideo'),canvas=$('scanOverlay'),panel=$('shotPanel'),badge=$('frameBadge')
     video.srcObject=stream
     function progress(){
       body.dataset.slot=target
-      $('faceTitle').textContent=(replacing?'重拍第 ':'拍摄第 ')+(target+1)+' 面'
-      $('shotCount').textContent='已拍 '+shots.length+' / 6'
-      $('captureStrip').innerHTML=strip(shots,target)
+      $('faceTitle').textContent=phase==='captured'?'六面已拍齐':replacing?'重拍第 '+(target+1)+' 面':'按中心色拍齐六面'
+      $('shotCount').textContent='已拍 '+new Set(shots.map(s=>s.colors[4])).size+' / 6'
+      $('captureStrip').innerHTML=captureSlots(shots,replacing?target:null)
+    }
+    function highlight(centre,repeat=false){
+      for(const b of $('captureStrip').querySelectorAll('[data-centre]')){
+        const active=centre===b.dataset.centre
+        b.classList.toggle('live',active&&!repeat)
+        b.classList.toggle('repeat',active&&repeat)
+      }
+      badge.classList.toggle('repeat',repeat)
     }
     function status(tone,text,note){
       panel.dataset.tone=tone
@@ -122,10 +135,12 @@ export function cameraStage({body,nav,start}){
       $('shotNote').textContent=note
     }
     function readyNote(){
+      if(warning){status('bad',warning,remaining());return}
       status('wait',replacing?'请展示原来那一面':target?'请换一面':'请展示第一面',
-        replacing?'只替换第 '+(target+1)+' 面，其他照片和改色会保留。':target?'换一种中心颜色，停稳等对勾。':'正对镜头，网格会自动跟随。')
+        replacing||target?remaining():'任意中心色都可以，停稳等对勾。')
     }
     function resetTimer(now){
+      warning='';highlight(null)
       burst=new FaceBurst(vision.legacy);round++;deadline=now+seconds*1000
       $('shotCountdown').textContent=seconds
       panel.style.setProperty('--remaining','100%')
@@ -134,28 +149,28 @@ export function cameraStage({body,nav,start}){
       const old=target
       // Judge freshness at shutter time. Do not use a late image taken after
       // the signal, or old data after a long stall.
-      const result=burst.finish(now-deadline<burst.waitMs+60?deadline:now,shots.map((s,i)=>i===target?null:s))
+      const result=burst.finish(now-deadline<burst.waitMs+60?deadline:now,shots.map((s,i)=>i===target?null:s),expected())
       if(result.shot?.captureId!=null){
         const seq=++round
         checkingColour=true
         badge.textContent='画面已锁定'
-        status('wait','正在用旧 A 取色','拍摄已完成，正在检查这九格。')
+        status('wait','正在保存这一面','看到绿色对勾后再换面。')
         $('shotCountdown').innerHTML=icon('focus')
         try{
-          result.shot.legacy=await vision.recolour(result.shot.captureId)
-          chooseReading(result.shot,'native')
+          result.shot.source=await vision.keep(result.shot.captureId)
         }catch(e){
           if(alive()&&seq===round)failure(e.message)
           return false
         }finally{checkingColour=false}
-        if(!alive()||paused||seq!==round)return false
+        if(!alive()||paused||seq!==round){result.shot.source.image.close();return false}
         now=performance.now()
       }
       resetTimer(now)
       badge.classList.remove('goodFace')
       if(result.error){
-        badge.textContent='请重新对准'
-        status('bad','重拍第 '+(old+1)+' 面',result.error)
+        badge.textContent=result.repeat?'已拍过，请换一面':'请重新对准'
+        if(result.repeat)status('bad',result.error,'重复面不计入进度。'+remaining())
+        else status('bad','重拍第 '+(old+1)+' 面',result.error)
         feedback=now+1800
         return
       }
@@ -163,14 +178,32 @@ export function cameraStage({body,nav,start}){
       shots[old]=result.shot
       target=shots.length===6?old:shots.length
       progress()
-      status('ok','第 '+(old+1)+' 面拍好了',shots.length===6?(replacing?'已替换，返回核对':'六面已拍齐，准备核对'):'请换一个中心颜色')
+      status('ok',names[result.shot.slot]+'色中心拍好了',shots.length===6?(replacing?'已替换，返回核对':'六面已拍齐，准备核对'):remaining())
       if(shots.length===6){
         stopWatch?.();stopWatch=null
         phase='captured';body.dataset.step=phase
+        $('faceTitle').textContent='六面已拍齐'
         $('pauseShot').disabled=true
         if($('cancelShot'))$('cancelShot').disabled=true
         $('shotCountdown').innerHTML=icon('check')
+        // Keep just one full-resolution frame per accepted face. Run legacy
+        // segmentation and colour only when it cannot delay the next shutter.
+        for(const [i,shot] of shots.entries()){
+          if(!shot.source)continue
+          const source=shot.source
+          delete shot.source
+          try{
+            if(vision){
+              status('ok','六面已拍齐','旧 A 正在读取第 '+(i+1)+' 面的颜色，可以放下魔方。')
+              shot.legacy=await vision.readKept(source)
+            }
+          }catch(err){
+            console.warn('旧 A 取色失败，保留陪练模型的读数',err.message)
+          }finally{source.image.close()}
+          if(!alive())return false
+        }
         classifyBatch(shots)
+        status('ok','六面已拍齐','接下来请逐面核对颜色。')
         delay=setTimeout(()=>{if(alive())review(replacing?old:0)},1000)
       }else feedback=now+1190
     }
@@ -178,7 +211,6 @@ export function cameraStage({body,nav,start}){
       if(!alive()||paused||phase!=='capture')return
       // A slow device can still be reading the last frame at the signal.
       // Wait only for a frame captured before the countdown expired.
-      // Clear shots keep their normal three-second cadence.
       if(pending?.seq===round&&burst.needsLastFrame(deadline,pending.at,now)){
         panel.style.setProperty('--remaining','0%')
         tick=requestAnimationFrame(frame)
@@ -199,7 +231,7 @@ export function cameraStage({body,nav,start}){
       // Give every user a full countdown after the first result is available.
       deadline=0;feedback=0
       $('shotCountdown').innerHTML=icon('focus')
-      status('wait','相机准备中','看到数字 3 后开始倒数。')
+      status('wait','相机准备中','看到数字 '+seconds+' 后开始倒数。')
       const reader={read:async(v,t)=>{
         if(checkingColour)return {seq:-1}
         const at=performance.now(),seq=round
@@ -218,15 +250,23 @@ export function cameraStage({body,nav,start}){
           tick=requestAnimationFrame(frame)
         }
         burst.add(face,at)
-        const repeat=burst.ready?shots.findIndex((s,i)=>i!==target&&duplicate(face,s)):-1
-        const stable=burst.ready&&repeat<0
-        drawOverlay(canvas,video,repeat<0?face:{...face,reason:'duplicate'},stable)
-        const text=repeat>=0?'这是第 '+(repeat+1)+' 面，请换一面':stable?'已对准 · 保持不动':burst.note
+        const centre=burst.centre
+        const problem=burst.ready&&(checkCentre(centre,others(),expected())||
+          (others().some(s=>duplicate(face,s))?'这一面已拍过，请换一面':''))||''
+        if(problem!==warning){
+          warning=problem
+          if(!feedback)readyNote()
+        }
+        highlight(centre,!!problem)
+        const stable=burst.ready&&!problem
+        drawOverlay(canvas,video,problem?{...face,reason:problem}:face,stable)
+        if(feedback&&!burst.ready)return
+        const text=problem||(stable?names[centre]+'色中心 · 保持不动':burst.note)
         if(badge.textContent!==text)badge.textContent=text
         badge.classList.toggle('goodFace',stable)
       },e=>{if(alive())failure(e.message)},14)
     }
-    progress();status('wait','相机准备中','看到数字 3 后开始倒数。')
+    progress();status('wait','相机准备中','看到数字 '+seconds+' 后开始倒数。')
     $('pauseShot').disabled=true
     $('pauseShot').onclick=()=>{
       if(paused&&document.hidden)return
@@ -236,9 +276,32 @@ export function cameraStage({body,nav,start}){
         stopWatch?.();cancelAnimationFrame(tick);clearTimeout(delay);round++
         drawOverlay(canvas,video,null,false)
         badge.textContent='已暂停';badge.classList.remove('goodFace')
-        status('wait','已暂停','继续后重新倒数 3 秒。')
+        highlight(null)
+        status('wait','已暂停','继续后重新倒数 '+seconds+' 秒。')
         $('shotCountdown').innerHTML=icon('pause')
-      }else{waitForPicture();run()}
+      }else{$('slotEditor')?.remove();waitForPicture();run()}
+    }
+    if(!replacing)$('captureStrip').onclick=e=>{
+      const colour=e.target.closest('button:enabled')?.dataset.centre
+      const shot=shots.find(s=>s.colors[4]===colour)
+      if(!shot||phase!=='capture'||checkingColour)return
+      if(!paused)$('pauseShot').click()
+      $('slotEditor')?.remove()
+      const editor=document.createElement('div')
+      editor.id='slotEditor';editor.className='slotEditor'
+      editor.innerHTML='<canvas aria-label="已拍正面"></canvas><div class="swatchSet">'+swatches(missing().join(''))+'</div>'
+      $('faceFrame').append(editor)
+      showPhoto(editor.querySelector('canvas'),shot)
+      status('wait','修正'+names[colour]+'色中心','选照片中实际的中心色，或点继续保留原色。')
+      editor.onclick=event=>{
+        const f=event.target.closest('[data-paint]')?.dataset.paint
+        if(!f||!missing().includes(f))return
+        shot.slot=f
+        ;(shot.edits??={})[4]=f
+        shot.colors=shot.colors.slice(0,4)+f+shot.colors.slice(5)
+        progress()
+        $('pauseShot').click()
+      }
     }
     if(replacing)$('cancelShot').onclick=()=>review(index)
     try{

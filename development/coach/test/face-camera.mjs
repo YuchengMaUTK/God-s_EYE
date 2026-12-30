@@ -16,6 +16,12 @@ export async function loadSix(page,state,{stuck=false}={}){
     window.holdFace=stuck?0:null
     navigator.mediaDevices.getUserMedia=async constraints=>{
       calls.push(constraints);opened++
+      // Preserve the live stream clock, without rendering the same cube at
+      // every tick while the user holds it still.
+      const cache=document.createElement('canvas')
+      cache.width=feed.raw.width;cache.height=feed.raw.height
+      const backup=cache.getContext('2d'),out=feed.raw.getContext('2d')
+      let last=''
       const draw=()=>{
         const body=document.getElementById('scanBody')
         const taking=body?.dataset.step==='capture'
@@ -23,10 +29,13 @@ export async function loadSix(page,state,{stuck=false}={}){
         if(window.afterCapture&&(!body||body.dataset.step==='enter'))return window.afterCapture()
         if(window.skipDrawing||body&&['captured','review','checking','correction'].includes(body.dataset.step))return
         const data=taking?initialFaces[n]:window.current
-        const canvas=feed.draw(data)
+        const id=taking?JSON.stringify(data):''
+        if(!id||id!==last){
+          backup.drawImage(feed.draw(data),0,0)
+          last=id
+        }else out.drawImage(cache,0,0)
         if(window.coverFrame){
-          const c=canvas.getContext('2d')
-          c.fillStyle='#686765';c.fillRect(0,0,640,480)
+          out.fillStyle='#686765';out.fillRect(0,0,640,480)
         }
       }
       draw()
@@ -35,7 +44,10 @@ export async function loadSix(page,state,{stuck=false}={}){
       return stream
     }
     window.scanEvents=[]
+    window.acceptedTimes=[]
     const listen=new MutationObserver(()=>{
+      const count=document.querySelectorAll('#captureStrip .done').length
+      if(count>window.acceptedTimes.length)window.acceptedTimes.push(Math.round(performance.now()))
       const node=document.querySelector('#shotVerdict')
       const label=node?.textContent
       if(label&&label!==window.scanEvents.at(-1)?.label){
@@ -51,7 +63,7 @@ export async function loadSix(page,state,{stuck=false}={}){
 
 export async function awaitReview(page){
   try{
-    await page.waitForSelector('#approveFace',{timeout:45000})
+    await page.waitForSelector('#approveFace',{timeout:120000})
   }catch(e){
     console.log('scan',await page.evaluate(()=>scanEvents.slice(-10)));throw e
   }

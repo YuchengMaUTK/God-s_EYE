@@ -33,6 +33,8 @@ export class Vision {
     })
   }
   reset(){return this.#call({type:'reset'})}
+  keep(captureId){return this.#call({type:'keep',captureId})}
+  readKept({image,grid}){return this.#call({type:'colour',image,grid},[image])}
   recolour(captureId){return this.#call({type:'colour',captureId})}
   async read(video,t,type='read'){
     const image=await createImageBitmap(video)

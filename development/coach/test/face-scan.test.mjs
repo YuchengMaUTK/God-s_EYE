@@ -112,6 +112,23 @@ test('Reject stale or moving frames, repeated faces at any rotation and missing 
   for(const t of [1,122,255])insufficient.add({...build(a),photo:undefined},t)
   assert(insufficient.finish(275,[]).error)
 })
+test('One centre owns one slot even if every surrounding sticker looks different',()=>{
+  const burst=new FaceBurst()
+  const grid=Array.from({length:16},(_,i)=>[i%4/4,Math.floor(i/4)/4])
+  for(const t of [1,110])burst.add({grid,cells:shotCells('UUUUFUUUU'),photo:{},quality:7},t)
+  const first={colors:'RRRRFRRRR',cells:shotCells('RRRRFRRRR')}
+  assert.equal(burst.centre,'F')
+  assert.equal(burst.finish(120,[first]).repeat,true)
+  assert.match(burst.finish(120,[first]).error,/绿色中心已拍过/)
+  assert.equal(burst.finish(120,[null],'F').shot.slot,'F')
+  assert.match(burst.finish(120,[null],'U').error,/白色/)
+  const unknown=new FaceBurst()
+  const cells=shotCells('UUUUFUUUU')
+  cells[4]={p:Array(6).fill(1/6),w:.9,rgb:[20,20,20]}
+  for(const t of [0,120])unknown.add({grid,cells,photo:{},quality:7},t)
+  assert.equal(unknown.centre,null)
+  assert.match(unknown.finish(140,[]).error,/没看清中心色/)
+})
 test('A new capture cannot recolour a photo the user has already edited',()=>{
   const shots=splitFaces(start).map(s=>({colors:s,cells:shotCells(s)}))
   classifyBatch(shots)

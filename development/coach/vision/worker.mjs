@@ -30,17 +30,20 @@ onmessage=({data})=>{
           clearTimeout(expiry)
           expiry=setTimeout(discard,4000)
         }
-      }else if(type==='colour'){
-        const shot=shutter.get(data.captureId)
+      }else if(type==='keep'||type==='colour'){
+        const shot=image?{image,grid:data.grid}:shutter.get(data.captureId)
         if(!shot)throw Error('拍摄画面已过期，请重拍这一面。')
         shutter.delete(data.captureId)
         discard()
-        try{value=await readLegacy(observer.net.compute,shot.image,shot.grid)}
-        finally{shot.image.close()}
+        if(type==='keep')value=shot
+        else {
+          try{value=await readLegacy(observer.net.compute,shot.image,shot.grid)}
+          finally{if(!image)shot.image.close()}
+        }
       }else if(['read','face','photo'].includes(type))value=await observer.observe(image,t,type)
       else throw Error('无效的相机任务')
       const pixels=value?.face?.photo?.data
-      postMessage({id,value},pixels?[pixels.buffer]:[])
+      postMessage({id,value},pixels?[pixels.buffer]:type==='keep'?[value.image]:[])
     }catch(e){postMessage({id:data.id,error:String(e?.message||e)})}
     finally{if(!shutter.has(data.id))data.image?.close()}
   })

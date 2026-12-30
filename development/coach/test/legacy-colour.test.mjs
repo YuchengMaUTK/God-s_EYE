@@ -46,6 +46,17 @@ test('Keep manual changes on method switch and do not replace a confirmed face',
   chooseReading(shot,'coach')
   assert.equal(shot.colors,'FRFFFFFFF')
 })
+test('A reader switch cannot drop the captured centre or override a manual correction',()=>{
+  const samples=s=>Array.from(s,colour=>({colour}))
+  const shot={slot:'F',colors:'FFFFFUUUU',legacy:{native:samples('DDDD-DDDD'),stretch:samples('RRRRRRRRR')},coach:'FFFFFUUUU'}
+  chooseReading(shot,'native')
+  assert.equal(shot.colors,'DDDDFDDDD')
+  chooseReading(shot,'stretch')
+  assert.equal(shot.colors,'RRRRFRRRR')
+  shot.edits={4:'B'}
+  chooseReading(shot,'coach')
+  assert.equal(shot.colors,'FFFFBUUUU')
+})
 test('Association between full image and best face survives the burst',()=>{
   const burst=new FaceBurst()
   for(const captureId of [4,5,6])burst.add({grid,captureId,quality:captureId===5?10:1,photo:{},
