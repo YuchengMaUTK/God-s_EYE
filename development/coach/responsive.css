@@ -250,7 +250,6 @@
   .scan-split{grid-template-columns:1fr}
   #scanCube{height:139px;margin-bottom:6px}
   .scan-vid{height:min(25dvh,230px)}
-  .squareCam{max-width:270px;margin:auto}
   .thumbnail{min-width:0}
   .thumbs{margin:6px 0}
   .scanActions{margin-top:10px}

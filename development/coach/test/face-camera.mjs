@@ -1,0 +1,79 @@
+import {installCamera} from './fixture.mjs'
+import assert from 'node:assert/strict'
+import {key} from '../learner.mjs'
+
+// The test driver behaves like a user holding each face until the green tick.
+// No state or camera angles are sent to the app or its worker.
+export async function loadSix(page,state,{stuck=false}={}){
+  await page.evaluate(installCamera)
+  await page.evaluate(({state,stuck})=>{
+    window.calls=[];window.opened=0
+    const k=Math.PI/2
+    const views=[[0,0,.28],[k,0,-k+.12],[-k,.1,-.34],[0,-k,2*k-.11],[Math.PI,0,2*k+.06],[0,k,k]]
+    window.initialFaces=views.map(([yaw,pitch,roll],i)=>({
+      state,yaw:yaw+.08,pitch:pitch-.04,roll,x:227+i*37,y:205+i*8,s:558+41*i,light:.87+.03*i}))
+    window.current={state}
+    window.holdFace=stuck?0:null
+    navigator.mediaDevices.getUserMedia=async constraints=>{
+      calls.push(constraints);opened++
+      const draw=()=>{
+        const body=document.getElementById('scanBody')
+        const taking=body?.dataset.step==='capture'
+        const n=window.holdFace??Number(body?.dataset.slot)
+        if(window.afterCapture&&(!body||body.dataset.step==='enter'))return window.afterCapture()
+        if(window.skipDrawing||body&&['captured','review','checking','correction'].includes(body.dataset.step))return
+        const data=taking?initialFaces[n]:window.current
+        const canvas=feed.draw(data)
+        if(window.coverFrame){
+          const c=canvas.getContext('2d')
+          c.fillStyle='#686765';c.fillRect(0,0,640,480)
+        }
+      }
+      draw()
+      const stream=window.mock=feed.raw.captureStream(25)
+      const tick=setInterval(()=>{if(!stream.active){clearInterval(tick);return}draw()},73)
+      return stream
+    }
+    window.scanEvents=[]
+    const listen=new MutationObserver(()=>{
+      const node=document.querySelector('#shotVerdict')
+      const label=node?.textContent
+      if(label&&label!==window.scanEvents.at(-1)?.label){
+        window.scanEvents.push({at:Math.round(performance.now()),label,note:document.getElementById('shotNote').textContent})
+      }
+    })
+    listen.observe(document.body,{childList:true,subtree:true})
+  },{state,stuck})
+  if(!await page.$('#enableCam'))await page.click('.tools [data-action=scan]')
+  await page.click('#enableCam')
+  await page.waitForSelector('#camVideo',{timeout:32000})
+}
+
+export async function awaitReview(page){
+  try{
+    await page.waitForSelector('#approveFace',{timeout:45000})
+  }catch(e){
+    console.log('scan',await page.evaluate(()=>scanEvents.slice(-10)));throw e
+  }
+  assert.equal(await page.$$eval('#reviewStrip button',a=>a.length),6)
+  assert.equal(await page.$('#legality'),null)
+}
+export async function approveSix(page){
+  await awaitReview(page)
+  for(let i=0;i<6;i++){
+    assert.equal(await page.$eval('#scanBody',b=>+b.dataset.slot),i)
+    assert.equal(await page.$eval('#approveFace',b=>b.disabled),false)
+    await page.click('#approveFace')
+  }
+}
+export async function checkEntered(page,state){
+  await page.waitForSelector('[data-source=live] #trackPanel',{visible:true,timeout:11000})
+  const start=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).sessions[0].start,key)
+  assert.equal(start,state)
+  assert(await page.evaluate(()=>window.mock.active&&calls.length===1&&calls[0].audio===false))
+}
+export async function enterFromSix(page,state){
+  await loadSix(page,state)
+  await approveSix(page)
+  await checkEntered(page,state)
+}

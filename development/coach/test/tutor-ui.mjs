@@ -5,7 +5,7 @@ import {readFileSync,existsSync} from 'node:fs'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {coachServer} from '../server.mjs'
-import {installCamera,scanViews} from './fixture.mjs'
+import {enterFromSix} from './face-camera.mjs'
 import {scrambled} from './motion.mjs'
 import {turn,FACES,colors} from '../cube.mjs'
 import {key as archive} from '../learner.mjs'
@@ -63,24 +63,7 @@ try{
   await ask('我该看哪里？')
   assert.equal(await page.$$eval('.bubble.user',a=>a.length),1)
   await page.goto(root(server))
-  await page.evaluate(installCamera)
-  await page.evaluate(items=>{
-    window.current=items[0]
-    navigator.mediaDevices.getUserMedia=async()=>{
-      feed.draw(current)
-      const stream=feed.raw.captureStream(25)
-      let i=0
-      const id=setInterval(()=>{
-        if(!stream.active){clearInterval(id);return}
-        const b=document.getElementById('frameBadge')
-        if(b&&!b.textContent.includes('加载'))current=items[Math.min(items.length-1,i++)]
-        feed.draw(current)
-      },74)
-      return stream
-    }
-  },scanViews(scrambled,88))
-  await click('#begin360')
-  await page.waitForSelector('[data-source=live] #trackPanel',{visible:true,timeout:21000})
+  await enterFromSix(page,scrambled)
   assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).sessions[0].start,archive),scrambled)
   await page.evaluate(s=>{window.current={state:s}},scrambled)
   await page.waitForFunction(()=>document.getElementById('trackStatus').textContent==='跟踪中')

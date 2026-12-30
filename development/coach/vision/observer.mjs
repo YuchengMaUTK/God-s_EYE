@@ -5,6 +5,7 @@ import {Network} from '../../src/adapters/puzzles/333/network.js'
 import {Engine} from '../../src/adapters/puzzles/333/vision/engine.js'
 import {Tracker} from '../../src/adapters/puzzles/333/vision/track.js'
 import {FACELETS,dot} from '../../src/adapters/puzzles/333/review/model-state.js'
+import {readGrid,photograph} from './face-grid.mjs'
 
 const clock=()=>performance.now()
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
@@ -67,7 +68,7 @@ function extract(engine,row){
     points.push({i,x,y,p,rgb,w:weight,d:dist})
   }
   if(points.length<5)return null
-  return {r,points,fit:c[13]}
+  return {r,points,fit:c[13],camera:c}
 }
 export class Observer {
   engine=new Engine()
@@ -80,23 +81,34 @@ export class Observer {
     this.reset()
     return this.net.describe()
   }
-  reset(){this.anchor=null;this.tracker=null;this.dim='';this.misses=0}
-  async observe(image,t){
+  reset(){this.anchor=null;this.tracker=null;this.dim='';this.misses=0;this.seek=0}
+  async observe(image,t,type='read'){
     const time=clock(),dim=image.width+'x'+image.height
     if(this.dim!==dim){this.reset();this.dim=dim}
     const opts={locator:'focus'}
     if(!this.tracker)this.tracker=new Tracker(this.engine,18,opts)
     const tracker=this.tracker
     // A locked crop is re-centered by the predicted sticker scale/offset, never stretched.
-    tracker.options.roi=this.anchor
+    const scanning=type!=='read'
+    const attempts=[null,[.5,.5,1.55],[.5,.5,.86],[.25,.5,.85],[.75,.5,.85],[.5,.25,.85],[.5,.75,.85]]
+    const view=scanning&&!this.anchor&&attempts[this.seek%attempts.length]
+    tracker.options.roi=this.anchor||(view?{x:view[0],y:view[1],size:view[2]}:null)
     tracker.add(image,t)
     const {roi,rgba}=tracker.take(1)[0],framed=clock()
     const pred=await this.net.run('A',[rgba])
     const row=this.engine.unpack(pred,rgba),inferred=clock()
-    const result=extract(this.engine,row)
+    const {camera,...result}=extract(this.engine,row)||{}
+    if(scanning&&camera){
+      const face=readGrid(camera,row,rgba,roi,image)
+      if(type==='photo'&&face&&!face.reason)face.photo=photograph(image,face.grid)
+      result.face=face
+    }
     const next=recenter(roi,row.matrix)
-    if(result&&next){this.anchor=next;this.misses=0}
-    else if(++this.misses>1){this.reset()}
+    if(camera&&next&&(!scanning||result.face?.seen>=5)){
+      this.anchor=next;this.misses=0;this.seek=0
+    }else if(scanning){
+      this.anchor=null;this.seek++
+    }else if(++this.misses>1){this.reset()}
     return {t,roi,...result,timing:[framed-time,inferred-framed,clock()-inferred]}
   }
 }

@@ -1,0 +1,109 @@
+import {names,palette,FACES} from './cube.mjs'
+import {icon,$} from './ui.mjs'
+
+export const steps=at=>'<ol class="captureSteps">'+['拍摄六面','核对颜色','录入状态'].map((s,i)=>
+  '<li class="'+(i<at?'past':i===at?'here':'')+'" '+(i===at?'aria-current="step"':'')+'><b>'+
+    (i<at?icon('check'):i+1)+'</b>'+s+'</li>').join('')+'</ol>'
+export function strip(shots,current,interactive=false,flag=[]){
+  return '<div class="shotStrip">'+Array.from({length:6},(_,i)=>{
+    const s=shots[i],done=s&&(s.confirmed||!interactive)
+    const title='第 '+(i+1)+' 面'+(done?'，已完成':s?'，待核对':'，待拍')
+    return '<button type="button" data-photo="'+i+'" '+(interactive?'':'disabled')+' aria-label="'+title+
+      '" class="'+[current===i?'current':'',done?'done':'',flag.includes(i)?'flag':''].join(' ')+'">'+
+      '<span>'+(done?icon('check'):i+1)+'</span>'+(s?mini(s.colors):'<em>'+(current===i?'拍摄中':'待拍')+'</em>')+'</button>'
+  }).join('')+'</div>'
+}
+const tile=f=>'--tile:'+(palette[f]||'#dae2ef')+';--text:'+('RB'.includes(f)?'#fff':'#162641')
+export const mini=c=>'<span class="shotTiles">'+[...c].map(f=>'<i style="'+tile(f)+'"></i>').join('')+'</span>'
+export const swatches=options=>[...options].map(f=>'<button data-paint="'+f+'" style="'+tile(f)+'"><i></i>'+names[f]+'</button>').join('')
+export function showPhoto(canvas,shot){
+  canvas.width=shot.photo.width;canvas.height=shot.photo.height
+  canvas.getContext('2d',{alpha:false}).putImageData(shot.photo,0,0)
+}
+
+export function drawOverlay(canvas,video,face,stable){
+  if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight
+  }
+  const ctx=canvas.getContext('2d'),{width:w,height:h}=canvas
+  ctx.clearRect(0,0,w,h)
+  if(!face)return
+  const pts=face.grid.map(p=>[w*p[0],h*p[1]])
+  const unit=Math.max(1,Math.min(w,h)/420)
+  const color=face.reason?'#ffc35b':stable?'#4effcc':'#b3ecff'
+  const path=(points,fg,weight)=>{
+    ctx.beginPath()
+    for(const p of points)ctx.lineTo(...p)
+    ctx.strokeStyle='#0720399e';ctx.lineWidth=(weight+1.45)*unit;ctx.stroke()
+    ctx.strokeStyle=fg;ctx.lineWidth=weight*unit;ctx.stroke()
+  }
+  ctx.lineJoin='round';ctx.lineCap='round'
+  for(const i of [1,2]){
+    path([0,1,2,3].map(j=>pts[4*i+j]),'#ffffffed',1.05)
+    path([0,1,2,3].map(j=>pts[i+4*j]),'#ffffffed',1.05)
+  }
+  path([0,3,15,12,0].map(i=>pts[i]),color,2.1)
+  for(const [p,a,b] of [[0,1,4],[3,2,7],[15,14,11],[12,13,8]]){
+    const end=i=>pts[p].map((v,j)=>v+.37*(pts[i][j]-v))
+    path([end(a),pts[p],end(b)],color,4)
+  }
+}
+
+export function reviewFace({body,shots,index,confirm,review,retake}){
+  const shot=shots[index]
+  const progress=shots.filter(s=>s.confirmed).length
+  let chosen=null
+  body.innerHTML=steps(1)+
+    '<div class="scanHeading"><h2>核对第 '+(index+1)+' 面 <small> / 6</small></h2><span id="checkedCount">已确认 '+progress+' 面</span></div>'+
+    '<div class="facePair"><div><h3>拍摄原图</h3><canvas id="facePhoto" aria-label="这一面的照片"></canvas></div>'+
+    '<div><h3>识别颜色</h3><div id="faceColors" class="faceColors"></div></div></div>'+
+    '<div class="correction"><p id="editHelp" role="status"></p><div class="swatchSet" id="facePalette">'+swatches(FACES)+'</div></div>'+
+    '<div id="reviewStrip"></div><div class="faceControls"><button class="light" id="retakeFace">'+icon('cam')+'重拍这一面</button>'+
+    '<button class="primary" id="approveFace"></button></div>'
+  showPhoto($('facePhoto'),shot)
+  function refresh(){
+    const unknown=shot.colors.indexOf('-')
+    $('faceColors').innerHTML=[...shot.colors].map((f,i)=>'<button type="button" data-square="'+i+'" aria-pressed="'+
+      (chosen===i)+'" aria-label="第 '+(Math.floor(i/3)+1)+' 行第 '+(i%3+1)+' 列，'+(names[f]||'待选色')+
+      '" style="'+tile(f)+'">'+(names[f]||'？')+'</button>').join('')
+    $('checkedCount').textContent='已确认 '+shots.filter(s=>s.confirmed).length+' 面'
+    $('editHelp').textContent=chosen!=null?'第 '+(1+Math.floor(chosen/3))+' 行 · 第 '+(chosen%3+1)+' 列，请选实际颜色':
+      unknown>=0?'请点带问号的格子，补上实际颜色':'和照片一样就确认。改色时先点格子，再点颜色。'
+    $('facePalette').querySelectorAll('button').forEach(b=>{
+      b.disabled=chosen==null
+      b.setAttribute('aria-pressed',String(chosen!=null&&b.dataset.paint===shot.colors[chosen]))
+    })
+    $('reviewStrip').innerHTML=strip(shots,index,true)
+    const last=shots.every((v,i)=>i===index||v.confirmed)
+    $('approveFace').innerHTML=(last?'确认并录入':'确认，下一面')+icon(last?'check':'right')
+    $('approveFace').disabled=unknown>=0
+  }
+  $('faceColors').onclick=e=>{
+    const cell=e.target.closest('button')
+    if(!cell)return
+    chosen=Number(cell.dataset.square)
+    refresh()
+    $('faceColors').children[chosen].focus({preventScroll:true})
+  }
+  $('facePalette').onclick=e=>{
+    const b=e.target.closest('[data-paint]')
+    if(!b||chosen==null)return
+    const f=b.dataset.paint
+    if(shot.colors[chosen]!==f){
+      shot.colors=shot.colors.slice(0,chosen)+f+shot.colors.slice(chosen+1)
+      shot.confirmed=false
+    }
+    chosen=null;refresh()
+  }
+  $('reviewStrip').onclick=e=>{
+    const b=e.target.closest('[data-photo]')
+    if(b)review(+b.dataset.photo)
+  }
+  $('retakeFace').onclick=()=>retake(index)
+  $('approveFace').onclick=e=>{
+    if(e.detail>1||shot.colors.includes('-'))return
+    shot.confirmed=true
+    confirm()
+  }
+  refresh()
+}

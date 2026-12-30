@@ -154,8 +154,8 @@ select{height:34px;line-height:1.4;border:1px solid var(--line);border-radius:9p
 .archive-foot button{font-size:13px}
 .scanDialog{width:min(92vw,768px)}
 .scan-split{display:grid;gap:20px;grid-template-columns:1.35fr 1fr;align-items:stretch;margin-top:18px}
-.scan-vid,.squareCam{border-radius:14px;background:#17243f;position:relative;overflow:hidden}
-.scan-vid video,.squareCam video{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;object-position:40% 50%}
+.scan-vid{border-radius:14px;background:#17243f;position:relative;overflow:hidden}
+.scan-vid video{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;object-position:40% 50%}
 .scan-vid .glass{display:inline-flex;align-items:center;position:absolute;left:12px;top:12px;font-size:12px;height:30px}
 #scanHistory{height:5px;position:absolute;left:0;bottom:0;background:#528aff}
 #scanCube{height:clamp(150px,29dvh,275px);margin-bottom:13px}
@@ -167,14 +167,6 @@ select{height:34px;line-height:1.4;border:1px solid var(--line);border-radius:9p
 .thumbnail .mini-grid{padding:1.5px;gap:1px;border-radius:4px}
 .thumbnail i{border-radius:1.5px}
 .thumbnail small{font-size:11px}
-.cam-start{text-align:center;padding:34px 15px}
-.cam-start>i{width:36px;height:36px;color:var(--blue)}
-.cam-start p{max-width:372px;margin:10px auto 18px}
-.cam-start .warn{max-width:400px}
-.squareCam{aspect-ratio:1;width:100%}
-.squareCam video{object-position:50% 50%}
-.guide9{position:absolute;inset:14%;border:2px solid white;display:grid;grid-template-columns:repeat(3,1fr);border-radius:8px;box-shadow:0 0 0 500px #0a17315c}
-.guide9 i{border:1px solid #ffffffcc}
 .scan-right{display:flex;flex-direction:column;justify-content:center}
 .scan-right h3{font-size:20px}
 .scan-right h3 i{height:17px;width:17px}

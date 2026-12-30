@@ -32,10 +32,10 @@ export class Vision {
     })
   }
   reset(){return this.#call({type:'reset'})}
-  async read(video,t){
+  async read(video,t,type='read'){
     const image=await createImageBitmap(video)
     if(!this.#worker){image.close();throw Error('相机已关闭。')}
-    return this.#call({type:'read',image,t},[image])
+    return this.#call({type,image,t},[image])
   }
   close(message='相机已关闭。'){
     for(const r of this.#waiting.values()){clearTimeout(r.timer);r.reject(Error(message))}

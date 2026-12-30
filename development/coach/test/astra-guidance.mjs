@@ -7,8 +7,8 @@ import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {coachServer} from '../server.mjs'
 import {configureNetwork} from '../network-route.mjs'
-import {installCamera,scanViews} from './fixture.mjs'
-import {setVideo} from './harness.mjs'
+import {enterFromSix} from './face-camera.mjs'
+import {enterRecording} from './recorded-camera.mjs'
 import {normalize} from './normalize.mjs'
 import {home,play,list,turn,colors,progress,locate,stageOf,tracks} from '../cube.mjs'
 import {key as archive,unpack} from '../learner.mjs'
@@ -102,27 +102,7 @@ try{
     return {start:session.start,steps:unpack(session.seq)}
   }
   if(path){
-    await setVideo(page,path)
-    await page.evaluate(()=>{
-      const v=window.input=document.createElement('video')
-      v.src=window.cameraFixtureURL;v.muted=true;v.playsInline=true
-      navigator.mediaDevices.getUserMedia=async()=>{
-        v.playbackRate=.25
-        await v.play()
-        // Source video tracks turn black on end in Chrome. Keep the last
-        // decoded view while the tutor answers, without injecting new moves.
-        const scene=document.createElement('canvas')
-        scene.width=v.videoWidth;scene.height=v.videoHeight
-        const ctx=scene.getContext('2d',{alpha:false})
-        const draw=()=>{
-          ctx.drawImage(v,0,0)
-          if(!v.ended)v.requestVideoFrameCallback(draw)
-        }
-        draw()
-        return scene.captureStream()
-      }
-    })
-    await click('#begin360')
+    await enterRecording(page,path,.25)
     await page.waitForFunction(()=>input.ended,{timeout:110000})
     await pause(300)
     const {start,steps}=await loadLog()
@@ -154,24 +134,7 @@ try{
     }else await ask('我刚才最后一步是什么？白绿棱现在在哪、白色朝哪里？这一步改变了这块的位置吗？为了完成白色十字我应观察什么？',state,steps,'video')
   }else{
     let state=play(home,list('D F'))
-    await page.evaluate(installCamera)
-    await page.evaluate(items=>{
-      window.current=items[0]
-      navigator.mediaDevices.getUserMedia=async()=>{
-        feed.draw(current)
-        const stream=feed.raw.captureStream(25)
-        let i=0
-        const id=setInterval(()=>{
-          if(!stream.active){clearInterval(id);return}
-          const b=document.getElementById('frameBadge')
-          if(b&&!b.textContent.includes('加载'))current=items[Math.min(items.length-1,i++)]
-          feed.draw(current)
-        },72)
-        return stream
-      }
-    },scanViews(state,88))
-    await click('#begin360')
-    await page.waitForSelector('[data-source=live] #trackPanel',{visible:true})
+    await enterFromSix(page,state)
     assert.equal((await loadLog()).start,state)
     await page.evaluate(s=>{window.current={state:s}},state)
     await page.waitForFunction(()=>document.getElementById('trackStatus').textContent==='跟踪中')

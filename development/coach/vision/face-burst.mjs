@@ -1,0 +1,131 @@
+// Work on a short window for the *current* countdown only. All positions are
+// normalised coordinates in the original video, with no digital mirroring.
+import {FACES} from '../cube.mjs'
+import {calibrated,describe,warmPair} from './evidence.mjs'
+import {rotateFace} from './face-order.mjs'
+
+const median=a=>a.sort((a,b)=>a-b)[a.length>>1]
+const colour=cell=>describe(cell.p).best
+const codeOf=cells=>cells.map(colour).join('')
+const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+const feature=rgb=>{
+  const l=Math.max(...rgb)
+  return [...rgb.map(x=>x/Math.max(32,l)),l/480]
+}
+function similar(a,b){
+  const fa=feature(a),fb=feature(b)
+  return Math.hypot(...fa.slice(0,3).map((x,i)=>x-fb[i]))<.19
+}
+
+// A centre logo can have an entirely different colour to its sticker. Where
+// the outside ring is decisive, let that evidence temper the centre model.
+export function centreVote(p,rgb){
+  if(Math.max(...rgb)<65)return p
+  const v=feature(rgb)
+  const anchors=[[1,1,.97],[1,.1,.13],[.1,1,.34],[1,.93,.09],[1,.48,.08],[.1,.43,1]]
+  const d=anchors.map(a=>Math.hypot(...a.map((t,i)=>t-v[i])))
+  const [a,b]=d.slice().sort((x,y)=>x-y)
+  if(a>.38||b-a<.16)return p
+  const w=Math.min(.68,(b-a)*1.9)
+  return p.map((q,i)=>q*(1-w)+Number(i===d.indexOf(a))*w)
+}
+
+export function duplicate(shot,older){
+  const a=shot.cells,b=older.cells
+  const ca=codeOf(a),cb=codeOf(b)
+  const sameCentre=similar(a[4].rgb,b[4].rgb)
+  if(ca[4]!==cb[4]&&!sameCentre)return false
+  for(let i=0;i<4;i++){
+    const rotated=rotateFace('012345678',i)
+    let same=0,near=0
+    for(let j=0;j<9;j++){
+      if(ca[j]===cb[rotated[j]])same++
+      if(similar(a[j].rgb,b[rotated[j]].rgb))near++
+    }
+    if(near>=8||same>=8&&(sameCentre||near>=6)||same>=7&&near>=6&&sameCentre)return true
+  }
+  return false
+}
+
+function steady(a,b){
+  const span=gap(a.grid[0],a.grid[15])
+  if([0,3,12,15].some(i=>gap(a.grid[i],b.grid[i])>.093*span))return false
+  const aligned=a.cells.filter((c,i)=>colour(c)===colour(b.cells[i])||similar(c.rgb,b.cells[i].rgb))
+  return aligned.length>=7
+}
+export class FaceBurst{
+  recent=[]
+  note='请把魔方的一面朝向镜头'
+  add(face,now){
+    const last=this.recent.at(-1)
+    if(last&&now<=last.time)return
+    if(!face||face.reason){
+      this.note=face?.reason||'没有看清魔方，请靠近镜头'
+      this.recent=[]
+      return
+    }
+    if(last&&(now-last.time>460||!steady(last,face)))this.recent=[]
+    this.recent.push({...face,time:now})
+    this.recent=this.recent.filter(v=>now-v.time<=820).slice(-8)
+    this.note='请稳住这一面'
+  }
+  get ready(){
+    return this.recent.length>=2&&this.recent.at(-1).time-this.recent[0].time>=75
+  }
+  needsLastFrame(deadline,pending,now){
+    if(now<deadline||now-deadline>=320||pending==null||pending>deadline||deadline-pending>=440)return false
+    return !this.ready||deadline-this.recent.at(-1).time>310||!this.recent.some(f=>f.photo)
+  }
+  finish(now,previous){
+    const last=this.recent.at(-1)
+    if(!this.ready||now-last.time>440)return {error:last&&now-last.time>440?'画面更新太慢，请保持魔方不动':this.note}
+    const rows=this.recent.filter(f=>steady(last,f))
+    const best=rows.filter(f=>f.photo).sort((a,b)=>b.quality-a.quality)[0]
+    if(!best||rows.length<2||last.time-rows[0].time<75)return {error:'请保持不动，等镜头对焦'}
+    const cells=best.cells.map((cell,i)=>{
+      const items=rows.map(f=>f.cells[i])
+      const p=Array(6).fill(0)
+      for(const c of items)for(let k=0;k<6;k++)p[k]+=c.p[k]*Math.max(.15,c.w)
+      const sum=p.reduce((a,b)=>a+b,0)
+      const rgb=[0,1,2].map(k=>median(items.map(c=>c.rgb[k])))
+      const evidence=p.map(v=>v/(sum||1))
+      // warmPair needs independent samples of a sticker, not one averaged
+      // colour. Keep only the small readings, never references to the frames.
+      const samples=items.map(({p,w,rgb})=>({p,w,rgb}))
+      return {rgb,p:i===4?centreVote(evidence,rgb):evidence,w:cell.w,samples}
+    })
+    const shot={cells,photo:best.photo,colors:codeOf(cells),confirmed:false}
+    const index=previous.findIndex(other=>other&&duplicate(shot,other))
+    if(index>=0)return {error:'和第 '+(index+1)+' 面重复了，请换一个中心颜色'}
+    return {shot}
+  }
+}
+
+// Derive the live colour reference only from recorded samples. A correction
+// changes the user's nine colours, never the pixels and never another photo.
+export function faceReference(shots){
+  const refs=Array(6).fill(null)
+  const centers=shots.map(s=>s.colors[4])
+  for(const shot of shots){
+    const c=shot.colors[4],index=FACES.indexOf(c)
+    if(centers.indexOf(c)!==centers.lastIndexOf(c)||index<0)continue
+    const rgb=shot.cells[4].rgb
+    if(Math.max(...rgb)>=42)refs[index]=feature(rgb)
+  }
+  const rows=shots.flatMap(s=>s.cells).map(v=>v.samples||[v])
+  refs.warm=warmPair(rows)
+  return refs
+}
+
+export function classifyBatch(shots){
+  const palette=faceReference(shots)
+  for(const shot of shots){
+    if(shot.checked)continue
+    shot.colors=shot.cells.map((q,i)=>{
+      const p=i===4?q.p:calibrated(q.p,q.rgb,palette)
+      const {best,conf}=describe(p)
+      return conf>.4?best:'-'
+    }).join('')
+    shot.checked=true
+  }
+}

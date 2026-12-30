@@ -1,7 +1,7 @@
 // The page only receives a MediaStream, as it would from a webcam.
 import {run,pause} from '../../test/edge.mjs'
 import assert from 'node:assert/strict'
-import {installCamera,scanViews} from './fixture.mjs'
+import {enterFromSix} from './face-camera.mjs'
 import {scrambled} from './motion.mjs'
 import {home,list,play,turn} from '../cube.mjs'
 import {normalize} from './normalize.mjs'
@@ -12,28 +12,7 @@ const html='dist/GodsEye-Coach'+(small?'-standalone':'')+'.html'
 await run(html,async page=>{
   if(small)await page.setViewport({width:390,height:844,deviceScaleFactor:1})
   page.setDefaultTimeout(18000)
-  await page.evaluate(installCamera)
-  await page.evaluate(items=>{
-    window.current=items[0]
-    window.opened=0
-    navigator.mediaDevices.getUserMedia=async()=>{
-      if(++opened>1)throw Error('camera requested twice')
-      feed.draw(current)
-      const stream=feed.raw.captureStream(25)
-      window.mock=stream
-      let i=0
-      const id=setInterval(()=>{
-        if(!stream.active){clearInterval(id);return}
-        const b=document.getElementById('frameBadge')
-        if(b&&!b.textContent.includes('加载'))current=items[Math.min(items.length-1,i++)]
-        feed.draw(current)
-      },68)
-      return stream
-    }
-  },scanViews(start,84))
-  if(!await page.$('#begin360'))await page.click('.tools [data-action=scan]')
-  await page.click('#begin360')
-  await page.waitForSelector('[data-source=live] #trackPanel',{visible:true})
+  await enterFromSix(page,start)
   const log=()=>page.evaluate(()=>{
     const session=JSON.parse(localStorage.getItem('GodsEye.coach.preview.1')).sessions[0]
     return {session,steps:Array.from(document.querySelectorAll('#moves .token'),e=>e.textContent.replace('′',"'"))}
