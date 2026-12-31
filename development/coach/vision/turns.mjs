@@ -1,6 +1,7 @@
 import {FACES,play} from '../cube.mjs'
 import {rectify,scoredViews} from './evidence.mjs'
 import {moves,Recovery} from './recovery.mjs'
+import {angle} from '../../src/adapters/puzzles/333/review/view-math.js'
 export {moves}
 
 // Camera path is causal. The hidden state is the last confirmed cube in fixed
@@ -67,6 +68,25 @@ function disagrees(node,data){
 }
 const matches=(node,data,threshold)=>!disagrees(node,data)&&(node.fraction>threshold||
   data.mass>=6.4&&node.view.good>=2&&node.fraction>.58&&node.agreement>.965)
+
+// The renderer can follow a regrip even during a turn. Do not expose the
+// solver's arbitrary first orientation in a tie (e.g. one solid colour).
+function displayRotation(node,data,anchor,previous,t){
+  const v=node.view
+  if(anchor)return v===anchor?anchor.r:null
+  if(v.bad||node.fraction<.69||node.agreement<.84)return null
+  if(previous&&t-previous.t<.45&&v.good&&angle(v.r,previous.r)<.55)return v.r
+  // Without two known centres require a unique appearance match, independent
+  // of the motion prior. The latter might itself come from an ambiguous view.
+  const score=view=>{
+    let hits=0
+    for(const {w,p,i} of data.cells)hits+=w*p[node.labels[view.ids[i]]]
+    return hits+(.47*3.9)*view.hit
+  }
+  const threshold=score(v)-.60
+  for(const other of data.views)if(other!==v&&score(other)>threshold)return null
+  return v.r
+}
 export class TurnTracker{
   last=-Infinity
   count=0
@@ -84,11 +104,13 @@ export class TurnTracker{
     this.since=null
     this.clearAt=new Float64Array(54).fill(-Infinity)
     this.trace=null
+    this.fragments=null
   }
   gap(){
     this.recovery=null
     this.prev=null;this.pending=null;this.since=null;this.initialView=null
     this.clearAt.fill(-Infinity);this.trace=null
+    this.fragments=null;this.displayed=null
   }
   // A back-layer move can expose only one changing sticker at a time. Require
   // the exact same position to be seen before and after, with the camera
@@ -118,9 +140,61 @@ export class TurnTracker{
     return trail.hits>=4&&trail.score>=2.25&&t-trail.first>=.17&&
       (trail.cells.size>=2||trail.hits>=5&&v.good>=2)
   }
+  // The turning face can be on the far side of the cube. When a hand
+  // alternately reveals different parts of its border, an individual frame
+  // may tie F and F', while the next ties F and F2. Intersect evidence in
+  // physical slots, never pixel coordinates. Do not use the lesson prompt.
+  borderTurn(data,lead,idle,view,t){
+    if(!view||view!==lead.view||view.distance==null||view.distance>.48||
+       lead.fraction<.80||disagrees(lead,data)){
+      this.fragments=null
+      return null
+    }
+    const current=[]
+    for(const {i,w,d=0,p} of data.cells){
+      const peak=sharp(p)
+      if(w<.36||d>.15||peak<=.8)continue
+      const id=view.ids[i],label=p.indexOf(peak)
+      current.push({id,label,changed:idle.labels[id]!==label})
+    }
+    let bank=this.fragments
+    if(bank&&current.some(x=>bank.has(x.id)&&bank.get(x.id).label!==x.label)){
+      this.fragments=bank=null
+    }
+    if(lead===idle||!current.some(x=>x.changed))return null
+    if(current.some(x=>x.changed&&t-this.clearAt[x.id]>=1.1)){
+      this.fragments=null
+      return null
+    }
+    if(!bank)bank=this.fragments=new Map()
+    for(const [id,x] of bank)if(t-x.first>.42||t-x.last>.19)bank.delete(id)
+    let changes=0
+    for(const {id,label,changed} of current){
+      const x=bank.get(id)
+      if(x){x.n++;x.last=t}
+      else bank.set(id,{label,changed,n:1,first:t,last:t})
+    }
+    for(const x of bank.values()){
+      if(x.changed&&x.n>=3&&x.last-x.first>=.14)changes++
+    }
+    if(changes<2)return null
+    // Both changed stickers must be independently confirmed. A single
+    // reading can veto a motion but can never break a tie in its favour.
+    let choice=null
+    for(const node of this.pool){
+      let ok=true
+      for(const [id,x] of bank)if(x.n>=2&&node.labels[id]!==x.label){ok=false;break}
+      if(!ok)continue
+      if(choice)return null
+      choice=node
+    }
+    return choice&&choice.view===view&&choice.score>=lead.score-.20&&
+      current.every(x=>choice.labels[x.id]===x.label)?choice:null
+  }
   read(frame){
     const {t}=frame
-    const out=(status,actions=[])=>({status,actions,state:this.state})
+    let rotation=null
+    const out=(status,actions=[])=>({status,actions,state:this.state,rotation})
     if(!Number.isFinite(t)||t<=this.last)return out('stale')
     if(this.initialView){this.prev={r:this.initialView,t:t-.10};this.initialView=null}
     const interval=t-this.last
@@ -129,16 +203,29 @@ export class TurnTracker{
     // Two consecutive good pictures can arrive more than 240 ms apart on
     // a slower device. Distinguish this from a run of intervening bad frames.
     if(this.pending&&t-this.pending.last>Math.max(.24,interval+.025))this.pending=null
-    if(!frame.r||!frame.points?.length)return out('lost')
+    if(!frame.r||!frame.points?.length){
+      this.fragments=null
+      return out('lost')
+    }
     const data=prepare(frame,this.reference,this.prev)
     if(data.mass<2.35||data.cells.length<4)return out('limited')
     const all=rank(this.pool,data),idle=this.pool[0],lead=all[0]
+    const anchors=data.views.filter(v=>v.good>=2&&!v.bad)
+    const anchor=anchors.length===1?anchors[0]:null
+    const expose=node=>{
+      rotation=displayRotation(node,data,anchor,this.displayed,t)
+      if(rotation)this.displayed={r:rotation,t}
+    }
     let chosen=null
-    const corroborated=!disagrees(lead,data)&&this.sparse(lead,idle,all[1],data,t)
+    let corroborated=!disagrees(lead,data)&&this.sparse(lead,idle,all[1],data,t)
     if(corroborated)chosen=lead
     if(lead!==idle&&matches(lead,data,.735)&&beats(lead,idle,1.00)&&beats(lead,all[1],.56)){
       const evidence=contrast(lead,idle,data.cells)
       if(evidence.gain>1&&evidence.votes>=2&&data.mass>=3.15)chosen=lead
+    }
+    if(!chosen&&(lead!==idle||this.fragments)){
+      chosen=this.borderTurn(data,lead,idle,anchor,t)
+      if(chosen)corroborated=true
     }
     if(!chosen&&matches(idle,data,.72)&&!beats(lead,idle,.46)){
       if(idle.fraction>.8||idle===lead){
@@ -152,6 +239,7 @@ export class TurnTracker{
             if(w>.34&&d<.15&&p[idle.labels[j]]>.8)this.clearAt[j]=t
           }
         }
+        expose(idle)
         return out('steady')
       }
     }
@@ -173,15 +261,18 @@ export class TurnTracker{
       this.recovery??=new Recovery()
       const hit=this.recovery.observe(data,t,idle.labels,elapsed>=.6)
       if(hit){
+        rotation=hit.view.r;this.displayed={r:rotation,t}
         this.prev={r:hit.view.r,t}
         this.count+=hit.path.length
         this.setState(play(this.state,hit.path))
         return {...out('commit',hit.path),recovered:true}
       }
+      expose(lead)
       return {...out(elapsed>1.1?'unsure':'moving'),elapsed,anchored:this.recovery.anchored,seen:this.recovery.count}
     }
     // Check spatial support before updating. Two successive quarters and one
     // half turn are equivalent. Do not wait for a potential second quarter.
+    expose(chosen)
     const settled=contrast(chosen,idle,data.cells).aligned>=2
     const prior=this.pending
     if(!prior||prior.state!==chosen.state){

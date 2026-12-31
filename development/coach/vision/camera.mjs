@@ -43,6 +43,8 @@ export class Vision {
   }
 }
 export function watch(video,vision,onFrame,onError,hz=18){
+  if(hz>=30)return watchLive(video,vision,onFrame,onError,hz)
+  // Retain the original six-photo burst and ambiguity-check intervals.
   let last=-1,stopped=false,id=null
   const rvfc=!!video.requestVideoFrameCallback
   const schedule=()=>{
@@ -61,4 +63,81 @@ export function watch(video,vision,onFrame,onError,hz=18){
   }
   schedule()
   return ()=>{stopped=true;if(rvfc)video.cancelVideoFrameCallback(id);else cancelAnimationFrame(id)}
+}
+
+// Only after scanning, on the same track. Keep both resolution and the
+// current minimum cadence. Some cameras offer 60 fps only at a smaller size.
+async function preferFastCamera(video,hz){
+  try{
+    const track=video.srcObject?.getVideoTracks?.()[0]
+    const cap=track?.getCapabilities?.().frameRate?.max
+    if(!cap||!track.applyConstraints)return
+    const {width,height,frameRate}=track.getSettings()
+    const target=Math.min(hz,cap)
+    if(!width||!height||!frameRate||target<frameRate+1)return
+    await track.applyConstraints({...track.getConstraints(),width:{exact:width},height:{exact:height},
+      frameRate:{min:frameRate,ideal:target}})
+  }catch{} // The original camera mode remains valid if the driver declines.
+}
+
+// Keep listening for frames during inference. An idle worker immediately
+// samples the latest available picture, without queuing bitmaps or waiting
+// for yet another display refresh after each worker reply.
+function watchLive(video,vision,onFrame,onError,hz){
+  const rvfc=!!video.requestVideoFrameCallback,period=1/hz
+  let id,stopped=false,busy=false,latest=null,due=-Infinity,last=-Infinity,frames=0,revision=0
+  const ready=()=>!document.hidden&&!video.paused&&!video.ended&&video.readyState>=2&&video.videoWidth
+  function discard(){revision++;latest=null;due=-Infinity}
+  function stop(){
+    if(stopped)return
+    stopped=true
+    discard()
+    if(rvfc)video.cancelVideoFrameCallback(id)
+    else cancelAnimationFrame(id)
+    document.removeEventListener('visibilitychange',discard)
+    video.removeEventListener('pause',discard)
+  }
+  async function pump(){
+    if(stopped||busy||latest===null||!ready())return
+    const t=latest,rev=revision
+    latest=null
+    busy=true
+    try{
+      const result=await vision.read(video,t)
+      if(!stopped&&rev===revision&&ready())onFrame(result)
+    }catch(e){
+      if(!stopped){stop();onError(e)}
+      return
+    }
+    busy=false
+    if(latest!==null)pump()
+  }
+  function schedule(){
+    id=rvfc?video.requestVideoFrameCallback(arrive):requestAnimationFrame(arrive)
+  }
+  function arrive(now,info){
+    if(stopped)return
+    schedule()
+    if(!ready()){latest=null;return}
+    const t=info?.mediaTime??video.currentTime
+    if(!Number.isFinite(t)||t<=last)return
+    if(!rvfc){
+      // A display refresh doesn't always mean a new camera frame.
+      const count=video.getVideoPlaybackQuality?.().totalVideoFrames
+      if(count&&count===frames)return
+      frames=count
+    }
+    last=t
+    if(latest===null){
+      if(t+period*.25<due)return
+      due=due+period<t?t+period:due+period
+    }
+    latest=t
+    pump()
+  }
+  document.addEventListener('visibilitychange',discard)
+  video.addEventListener('pause',discard)
+  preferFastCamera(video,hz)
+  schedule()
+  return stop
 }

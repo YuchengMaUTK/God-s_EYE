@@ -3,7 +3,7 @@ import {TurnTracker} from './vision/turns.mjs'
 import {$} from './ui.mjs'
 import {fmt} from './cube.mjs'
 
-export function livePractice({video,state,context,onMoves,onError}){
+export function livePractice({video,state,context,onMoves,onError,onView}){
   const vision=context?.vision||new Vision()
   const tracker=new TurnTracker(state,context)
   const status=$('trackStatus'),last=$('justTurned')
@@ -33,9 +33,10 @@ export function livePractice({video,state,context,onMoves,onError}){
   }
   function receive(frame){
     if(stopped||document.hidden)return
-    const {status:q,actions,state:next,recovered,anchored,seen}=tracker.read(frame)
+    const {status:q,actions,state:next,recovered,anchored,seen,rotation}=tracker.read(frame)
     if(q==='stale')return
     const t=frame.t
+    onView?.(rotation,t,q)
     if(q==='commit'){
       if(!onMoves(actions,next,recovered)){stop();return}
       recoveredUntil=recovered?t+2:-Infinity
@@ -73,7 +74,7 @@ export function livePractice({video,state,context,onMoves,onError}){
   Promise.all([video.play(),vision.start()]).then(()=>{
     if(stopped)return
     show('请让魔方保持在画面里','wait')
-    stopWatch=watch(video,vision,receive,fail,24)
+    stopWatch=watch(video,vision,receive,fail,60)
   }).catch(fail)
   return {stop}
 }

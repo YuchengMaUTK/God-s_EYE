@@ -14,13 +14,15 @@ const dot=f=>'<i class="crossDot" style="--dot:'+palette[f]+'"></i>'
 const at=id=>Array.from(id,c=>names[c]).join('、')+'中心之间'
 // Show the two actual neighbouring centres for context. Only outline the
 // two stickers on the edge. They can be flipped even in the correct slot.
-const dim=where=>cubies.map(piece=>piece.slot===where?2:
+const dim=where=>cubies.map(piece=>piece.slot===where?3:
   piece.slot.length===1&&where.includes(piece.slot)?1:0)
 
 // No layer cues (including the pad legend) until specifically requested.
 // The small comparison always shows an edge, never the instructed turn.
-export function crossHighlight(c){
-  if(c.reveal&&c.expected)return BLOCKS.map(b=>b.cells.some(cell=>cell.face===c.expected[0])?2:1)
+export function crossHighlight(c,enabled=true){
+  const target=enabled?locate(c.state,c.task.target).i:-1
+  const layer=c.reveal&&c.expected[0]
+  return BLOCKS.map((b,i)=>i===target?3:layer&&b.cells.some(cell=>cell.face===layer)?2:1)
 }
 export function crossView(lesson,{exit,paint,hint,locked,lookAt}){
   const panel=$('crossLesson'),dock=$('crossDock'),body=document.body

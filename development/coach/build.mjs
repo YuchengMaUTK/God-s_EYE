@@ -52,14 +52,27 @@ const app=await build({entryPoints:['coach/main.mjs'],write:false,format:'iife',
           .replace("const key=e.key.toLowerCase()","const key=({ArrowLeft:'a',ArrowRight:'d',ArrowUp:'w',ArrowDown:'s',Home:'r'})[e.key]")
           .replace("W、A、S、D","方向键")
           .replace("Math.min(2.5,window.devicePixelRatio||1)","Math.max(1.5,Math.min(2.5,window.devicePixelRatio||1))")
-          .replace('return {reset,render(next){','return {camera:()=>({rows:basis(bottom,yaw,pitch),zoom}),reset,render(next){')
-        if(!view.includes('camera:()=>({rows:'))throw Error('请核对魔方组件的投影接口')
+          .replace('drawState(context,last,basis(bottom,yaw,pitch)','drawState(context,last,last.rows||basis(bottom,yaw,pitch)')
+          .replace('return {reset,render(next){','return {camera:()=>({rows:last?.rows||basis(bottom,yaw,pitch),zoom}),reset,render(next){')
+          // Level 3 marks the target cubie independently of the layer cue (2).
+          .replace('pixel=vec4(mix(plastic,c,sticker),1.);',`
+            if(paint.a>2.5){
+              c=mix(c,vec3(.15,.02,.13),smoothstep(-.148-aa,-.148+aa,d));
+              c=mix(c,vec3(1.,.035,.54),smoothstep(-.118-aa,-.118+aa,d));
+              c=mix(c,vec3(1.,1.,1.),smoothstep(-.044-aa,-.044+aa,d));
+            }
+            pixel=vec4(mix(plastic,c,sticker),1.);`)
+          .replace('tile(level===2?.39:.44,.08,color)',`
+            if(level===3){tile(.461,.09,'#fff');tile(.415,.08,'#ff0989');tile(.339,.07,'#320927')}
+            tile(level===3?.308:level===2?.39:.44,.08,color)`)
+        if(!view.includes('camera:()=>({rows:last?.rows')||!view.includes('context,last,last.rows')||
+           !view.includes('paint.a>2.5')||!view.includes('level===3?.308'))throw Error('请核对魔方组件的投影和高亮接口')
         return {contents:view,loader:'js'}
       })
     }
   }]})
 const data=jsonScript({files,worker:await worker})
-const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','responsive','camera','profile','d0','cross'].map(n=>text('coach/'+n+'.css')).join('\n'))
+const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','responsive','camera','profile','d0','cross','follow'].map(n=>text('coach/'+n+'.css')).join('\n'))
  .replaceAll('@@LOGO@@',base('src/logo.png'))
  .replace('@@VISION@@',()=>data)
  .replace('@@NOTICES@@',()=>jsonScript(text('THIRD_PARTY_NOTICES.txt')))

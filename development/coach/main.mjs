@@ -11,6 +11,7 @@ import {startD0} from './d0.mjs'
 import {CrossLesson} from './cross-lesson.mjs'
 import {crossView,crossHighlight} from './cross-view.mjs'
 import {crossReport} from './cross-report.mjs'
+import {setupFollow} from './follow.mjs'
 const $all=(s,root=document)=>Array.from(root.querySelectorAll(s))
 const film=$('film'),workspace=$('scene'),model=$('model'),scrub=$('timeline')
 const history=clip.events.map(e=>e[1]),states=[clip.start]
@@ -25,19 +26,28 @@ let method=settings.method===1?1:0,source='sample',s=clip.start,steps=[],focus=[
 let playhead=0,stepIndex=0,raf,anim,locked=false,follow,manualStart=s,undo=[],redo=[],actual=null,updating=false,lastPhase,doneNote
 const sample=()=>source==='sample'
 const live=()=>source==='live'
-let tracking=null,d0=null,suspended=null,cross=null
+let tracking=null,d0=null,suspended=null,cross=null,pov
 const sceneName=()=>sample()?'实拍示例':live()?'实时陪练':'自主练习'
 const read=()=>({s,p,method,steps:steps.slice(),focus:focus.slice(),following:!!follow,source,selected})
 function view(){
+  if(live())return pov.resume()
   if(d0||cross)return scene.reset('D',[.59,.46])
   centerView(scene,s,selected?[selected]:focus)
 }
 function paint(){
   if(locked)return
-  if(d0){scene.render({state:s});return}
-  if(cross){scene.render({state:s,levels:crossHighlight(cross.lesson)});return}
-  decor=selected?levels(s,[selected],true,false).map(x=>x===2?2:0):levels(s,focus,settings.light)
-  scene.render({state:s,levels:decor})
+  if(d0){pov.render({state:s});return}
+  if(cross){
+    const id=cross.lesson.task.target
+    pov.render({state:s,levels:crossHighlight(cross.lesson,settings.light)},settings.light?id:null)
+    return
+  }
+  decor=selected?levels(s,[selected],true,false).map(x=>x===2?3:0):levels(s,focus,settings.light)
+  if(!sample()&&settings.light&&!selected)for(const id of focus){
+    const point=locate(s,id)
+    if(point)decor[point.i]=3
+  }
+  pov.render({state:s,levels:decor},live()?(selected||settings.light&&focus[0]):null)
 }
 function choose(id='',orient=true){
   selected=id
@@ -184,6 +194,7 @@ function enterPractice(state,label,options={}){
   s=state;steps=[];undo=[];redo=[];manualStart=state
   if(stream){
     actual=stream
+    pov.start()
     $('live').srcObject=stream
     actual.getVideoTracks()[0].onended=()=>{if(actual===stream)endCamera('相机已断开，可以继续手动练习。')}
   }
@@ -198,7 +209,7 @@ function enterPractice(state,label,options={}){
     rail();sync(true,true)
   }
   if(stream){
-    tracking=livePractice({video:$('live'),state:s,context:options.context,onMoves:cameraMoves,
+    tracking=livePractice({video:$('live'),state:s,context:options.context,onMoves:cameraMoves,onView:pov.receive,
       onError:e=>{if(actual===stream)endCamera('实时识别暂停。'+e.message)}})
   }else if(!d0&&s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
 }
@@ -285,7 +296,8 @@ function openCross(resume){
     locked:()=>locked,paint,hint:()=>{logHint(0);crossSave()},
     lookAt:face=>{
       const angles={U:[.45,1.13],R:[1.18,.36],F:[.39,.36],D:[.45,-1.13],L:[-1.18,.36],B:[2.76,.36]}
-      scene.reset('D',angles[face]||[.59,.46])
+      if(live())pov.hint(angles[face])
+      else scene.reset('D',angles[face]||[.59,.46])
     },
     exit:()=>{
       closeCross()
@@ -423,6 +435,7 @@ function applyMove(m,type,finish){
 function cameraMoves(moves,next,recovered){
   if(!live()||locked||record()?.done)return false
   if(play(s,moves)!==next)throw Error('画面与当前练习不同步，请重扫。')
+  pov.turning(moves,recovered)
   if(d0){
     s=next;paint()
     d0.accept(moves,next,recovered)
@@ -441,7 +454,7 @@ function turnBy(m,type='own'){
   const start=s,startingFocus=focus
   const now=performance.now(),ms=(m.endsWith('2')?490:300)
   locked=true
-  const highlighted=d0||cross?undefined:levels(s,startingFocus,settings.light,false)
+  const highlighted=d0?undefined:cross?crossHighlight(cross.lesson,settings.light):levels(s,startingFocus,settings.light,false)
   const animate=t=>{
     const u=Math.max(0,Math.min(1,(t-now)/ms))
     if(u<1){scene.render({state:start,move:m,levels:highlighted,amount:u*u*(3-2*u)});anim=requestAnimationFrame(animate);return}
@@ -551,6 +564,7 @@ function toggleFull(){
   removeCustomBox()
 }
 function releaseCamera(){
+  pov.stop()
   tracking?.stop();tracking=null
   if(!actual)return
   for(const track of actual.getTracks()){track.onended=null;track.stop()}
@@ -645,6 +659,7 @@ function movable(){
 }
 fillIcons()
 scene=renderer($('cube'))
+pov=setupFollow(scene)
 enableSelection()
 setupChat(read)
 $('question').addEventListener('focus',pause)

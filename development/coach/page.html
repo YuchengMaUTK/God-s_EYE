@@ -47,11 +47,18 @@
     <div class="float" id="model">
       <header id="handle">
         <i data-i="dots"></i><strong id="modelLabel">同步魔方</strong>
+        <button id="followMode" aria-expanded="false" aria-controls="followChoices" title="选择魔方视角" hidden><span id="followLabel">我的视角</span><i data-i="down"></i></button>
         <button id="selectedBlock" data-action="deselect" hidden title="退出单块观察，恢复自动高亮"></button>
         <button data-action="orient" class="icon" title="看向重点块" aria-label="看向重点块"><i data-i="orient"></i></button>
         <button data-action="zoom" class="icon" title="放大魔方" aria-label="放大魔方"><i data-i="open"></i></button>
       </header>
       <div class="cube-stage" id="cube"></div>
+      <div id="gripBar" hidden>
+        <span id="gripNames" aria-label="当前朝上和朝前的中心颜色"></span>
+        <button id="followBack" hidden>恢复跟随</button>
+        <span id="followHz" title="每秒完成识别的画面数"></span>
+      </div>
+      <button type="button" id="seeTarget" hidden></button>
       <button data-action="hint" id="prompt"><i data-i="playCircle"></i><span>查看下一步</span></button>
     </div>
     <div id="solo-tools" hidden>
@@ -77,6 +84,17 @@
       </div>
     </div>
     <div class="popup" id="menu" hidden></div>
+    <section id="followChoices" aria-label="选择魔方视角" hidden>
+      <header><strong>魔方视角</strong><button class="icon" id="hideChoices" aria-label="关闭视角选择"><i data-i="close"></i></button></header>
+      <div role="group" aria-label="显示视角">
+        <button data-pov="eye">我的视角</button>
+        <button data-pov="camera">镜头视角</button>
+        <button data-pov="fixed">固定视角</button>
+      </div>
+      <p>先把白色中心朝上、绿色中心朝自己，保持平时的拿法。摄像头位置变动后可以重新校准。</p>
+      <button type="button" id="alignEyes" class="primary">按白顶绿前校准</button>
+      <small id="followNote" role="status"></small>
+    </section>
   </div>
   <div id="crossDock" hidden>
     <div id="crossOffer" hidden role="status">

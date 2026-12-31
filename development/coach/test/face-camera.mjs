@@ -4,9 +4,9 @@ import {key} from '../learner.mjs'
 
 // The test driver behaves like a user holding each face until the green tick.
 // No state or camera angles are sent to the app or its worker.
-export async function loadSix(page,state,{stuck=false}={}){
+export async function loadSix(page,state,{stuck=false,cadence=0}={}){
   await page.evaluate(installCamera)
-  await page.evaluate(({state,stuck})=>{
+  await page.evaluate(({state,stuck,cadence})=>{
     window.calls=[];window.opened=0
     const k=Math.PI/2
     const views=[[0,0,.28],[k,0,-k+.12],[-k,.1,-.34],[0,-k,2*k-.11],[Math.PI,0,2*k+.06],[0,k,k]]
@@ -29,7 +29,7 @@ export async function loadSix(page,state,{stuck=false}={}){
         if(window.afterCapture&&(!body||body.dataset.step==='enter'))return window.afterCapture()
         if(window.skipDrawing||body&&['captured','review','checking','correction'].includes(body.dataset.step))return
         const data=taking?initialFaces[n]:window.current
-        const id=taking?JSON.stringify(data):''
+        const id=taking||cadence?JSON.stringify(data):''
         if(!id||id!==last){
           backup.drawImage(feed.draw(data),0,0)
           last=id
@@ -39,8 +39,8 @@ export async function loadSix(page,state,{stuck=false}={}){
         }
       }
       draw()
-      const stream=window.mock=feed.raw.captureStream(25)
-      const tick=setInterval(()=>{if(!stream.active){clearInterval(tick);return}draw()},73)
+      const stream=window.mock=feed.raw.captureStream(cadence||25)
+      const tick=setInterval(()=>{if(!stream.active){clearInterval(tick);return}draw()},cadence?1000/cadence:73)
       return stream
     }
     window.scanEvents=[]
@@ -55,7 +55,7 @@ export async function loadSix(page,state,{stuck=false}={}){
       }
     })
     listen.observe(document.body,{childList:true,subtree:true})
-  },{state,stuck})
+  },{state,stuck,cadence})
   if(!await page.$('#enableCam'))await page.click('.tools [data-action=scan]')
   await page.click('#enableCam')
   await page.waitForSelector('#camVideo',{timeout:32000})
