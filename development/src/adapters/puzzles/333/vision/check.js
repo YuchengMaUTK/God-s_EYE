@@ -10,6 +10,7 @@ export function checkText(q,live=false){
     if(q.step===q.total)return say('check.reached');
     return say('check.progress',{step:q.step,total:q.total,next:q.next});
   }
+  if(q.status==='misscramble')return say('check.misscramble');
   if(!live)return say('check.unsure');
   if(q.moving)return say('check.moving');
   return sayStored(q.reason)||say('check.waiting');

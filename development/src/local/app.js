@@ -18,6 +18,7 @@ import {editScramble,importPanel,settingsPanel,storagePanel,groupPanel,deleteGro
 import {analysisPage} from '../station/analytics.js'
 import {filtered,eligible} from '../station/trends.js'
 import {Inspection,ScrambleProgress} from '../adapters/puzzles/333/vision/inspect.js'
+import {ScrambleGate} from '../adapters/puzzles/333/vision/state-match.js'
 import {checkText} from '../adapters/puzzles/333/vision/check.js'
 import {$,el,icons,modal,toast} from './ui.js'
 
@@ -53,7 +54,7 @@ async function station(){
   $('blindSample').onclick=()=>demo(false).catch(e=>toast(e.message))
   const progress=new Map(),inFlight=new Set(),saving=new Set()
   const channel=!store.temporary&&typeof BroadcastChannel==='function'?new BroadcastChannel('GodsEYE.modular.v1.changes'):null
-  let detail,inspection,tracking,verified
+  let detail,inspection,tracking,verified,gate,track,blocked=false,blockedAt=null,settling=false
   const gan=new Gan(()=>{if(mode==='smart')smartStatus()})
   const liveVision=()=>classic(currentGroup)&&visual(currentGroup)
   function showEngine(){
@@ -80,8 +81,20 @@ async function station(){
       if(inspection&&timer.phase==='inspection'){
         const stamp=data.live?timer.observation/1000+data.stamp:data.stamp
         if(stamp>=timer.observation/1000&&time-stamp<1.6)showCheck(inspection.add(data.grid,stamp))
-      }else if(tracking&&!data.live&&timer.phase==='idle'){
-        showCheck(tracking.add(data.grid,data.stamp))
+        if(guarding()&&gate.status(stamp)==='wrong'){
+          // 起表以前才拦。退出观察会连这段录像一起丢掉。
+          timer.cancel();pressed=false
+          refuse();display()
+        }
+      }else if(!data.live&&timer.phase==='idle'){
+        gate?.add(data.grid,data.stamp)
+        if(blocked&&['match','partial'].includes(gate.status(data.stamp)))allow()
+        if(tracking){
+          track=tracking.add(data.grid,data.stamp)
+          // 被拦以后重新跟上了别的一步，说明已经在改或者重来。
+          if(blocked&&track.step!=null&&track.step!==blockedAt)allow()
+          if(!blocked)showCheck(track)
+        }
       }
     },
     progress:(id,p)=>{
@@ -96,7 +109,8 @@ async function station(){
     $('usb').classList.toggle('connected',!!camera.connected&&camera.kind==='usb')
     labelCamera()
     $('track').hidden=!camera.connected||!liveVision()
-    if(!camera.connected)stopCheck()
+    if(!camera.connected){stopCheck();gate?.reset()}
+    watchIdle();follow()
     if(timer.phase==='idle')hint()
   },cameraSide=>store.configure({cameraSide}))
   let checked=null
@@ -109,27 +123,48 @@ async function station(){
     Array.from($('formula').children).forEach((span,i)=>{
       span.classList.toggle('passed',report?.step!=null&&i<report.step)
       span.classList.toggle('upcoming',report?.step===i)
+      span.classList.toggle('mistaken',report?.fault?.step===i)
     })
   }
+  // 相机连着就一直看，这样按空格的那一刻已经有最近一两秒的画面可比。
+  const guarding=()=>!!gate&&store.cfg.blockWrong&&liveVision()&&!!camera.connected
+  function watchIdle(){camera.checking=!!tracking||!!inspection||guarding()&&timer.phase!=='running'}
+  function newGate(){
+    gate=target&&liveVision()?new ScrambleGate(target.initial):null
+    watchIdle()
+  }
+  function refuse(){blocked=true;blockedAt=track?.step??null;showCheck({status:'misscramble'})}
+  function allow(){blocked=false;showCheck(tracking?track??{status:'tracking'}:null)}
   function stopCheck(){
-    tracking=inspection=null
-    camera.checking=false
-    $('track').textContent=say('scramble.track');$('track').setAttribute('aria-pressed','false')
+    tracking=inspection=track=null;blocked=false
+    watchIdle()
     showCheck(null)
   }
-  $('track').onclick=()=>{
-    if(!liveVision())return
-    if(tracking)return stopCheck()
+  // 开关开着，相机连着又没在计时，就跟踪当前这条打乱。重复调用不会重新开始。
+  function follow(){
+    if(!store.cfg.track||tracking||settling||!target||!liveVision()||!camera.connected||timer.phase!=='idle')return
     tracking=new ScrambleProgress(target.scramble)
-    camera.checking=true
-    $('track').textContent=say('scramble.untrack');$('track').setAttribute('aria-pressed','true')
-    $('track').blur()
-    showCheck({status:'tracking'})
+    watchIdle()
+    processor.standby(store.cfg.model)
+    if(!blocked)showCheck({status:'tracking'})
   }
+  const showSwitch=()=>$('track').setAttribute('aria-checked',String(!!store.cfg.track))
+  $('track').onclick=async()=>{
+    if(!liveVision())return
+    // 点完把焦点还给计时器。用键盘切换的留在原处。
+    if(!$('track').matches(':focus-visible'))$('track').blur()
+    try{await store.configure({track:!store.cfg.track})}
+    catch(e){toast(e.message)}
+    showSwitch()
+    if(store.cfg.track)follow()
+    else if(tracking){tracking=track=null;watchIdle();if(!blocked)showCheck(null)}
+  }
+  showSwitch()
   function displayTarget(value){
     stopCheck()
     if(puzzleId(value)!==puzzleId(currentGroup))throw Error(say('app.puzzleChanged'))
     target=value
+    newGate()
     // 占位的“正在生成”到此为止，之后切换语言不能再改写打乱。
     $('formula').removeAttribute('data-say')
     $('formula').replaceChildren()
@@ -139,11 +174,13 @@ async function station(){
     $('formula').scrollTop=0
     $('diagram').replaceChildren(puzzleOf(currentGroup).impl.render(value.initial))
     if(mode==='smart')gan.setTarget(value)
+    follow()
   }
   function nextTarget(){
+    settling=false
     try{displayTarget(targetOf(currentGroup))}
     catch(e){
-      target=null;stopCheck();$('formula').removeAttribute('data-say');$('formula').replaceChildren();$('diagram').replaceChildren()
+      target=gate=null;stopCheck();$('formula').removeAttribute('data-say');$('formula').replaceChildren();$('diagram').replaceChildren()
       toast(say('scramble.failed',{reason:sayStored(e.message)}))
     }
   }
@@ -392,7 +429,7 @@ async function station(){
     if(mode==='smart')smartStatus()
     $('filter').disabled=!idle
     lockGroups()
-    hint();tick()
+    hint();tick();follow()
   }
   async function saveAttempt(payload,smart,recording){
     const {snapshot,duration_ms,inspection_ms,stopped_at}=payload
@@ -431,13 +468,15 @@ async function station(){
     observe(t){
       if(!target)return
       if(mode==='smart'&&!gan.state.canStart){toast(gan.status());return}
+      const seen=gate?.status(t/1000)
+      if(guarding()&&(seen==='wrong'||seen!=='match'&&track?.status==='misscramble')){refuse();return}
       finishCapture?.()
       stopCheck()
       verified=null
       if(mode==='smart')gan.observe(t)
       else if(camera.begin(t)&&liveVision()&&mode!=='blind'){
-        camera.checking=true
-        inspection=new Inspection(target.initial)
+        inspection=new Inspection(target.initial,gate??undefined)
+        watchIdle()
         showCheck({status:'pending'})
       }
       return {...target,groupId:currentGroup.id,mode,scheme:mode==='blind'?validScheme(scheme):undefined,record_id:crypto.randomUUID(),keep:store.cfg.record}
@@ -445,6 +484,7 @@ async function station(){
     run(_,t){
       verified=inspection?.status(t/1000)
       stopCheck()
+      camera.checking=false
       if(verified?.status==='wrong')camera.skipAnalysis()
       if(mode==='smart')gan.start(t)
     },
@@ -455,6 +495,7 @@ async function station(){
     },
     stop(payload,t){
       payload.verification=verified
+      settling=true
       lastId=payload.snapshot.record_id
       $('filter').value='all'
       $('history').scrollTop=0
@@ -546,6 +587,8 @@ async function station(){
   })
   $('settings').onclick=$('engineStatus').onclick=()=>settingsPanel({store,engine:reporting,camera,group:currentGroup,processor,demo:()=>demo(false),onChange:quit=>{
     if(quit)camera.disconnect()
+    if(blocked&&!store.cfg.blockWrong)allow()
+    watchIdle()
     if(liveVision())processor.load(store.cfg.model).catch(e=>toast(e.message))
   }})
   function cameraPanel(){
@@ -616,7 +659,10 @@ async function station(){
     $('track').hidden=!camera.connected||!liveVision()
     showEngine()
     if(!target||puzzleId(target)!==puzzle.id)nextTarget()
-    else if(mode==='smart')gan.setTarget(target)
+    else{
+      stopCheck();newGate()
+      if(mode==='smart')gan.setTarget(target)
+    }
     if(liveVision())processor.load(store.cfg.model).catch(e=>toast(say('app.noEngine',{reason:sayStored(e.message)})))
     labelPractice()
     $('blindBar').hidden=!isBlind
@@ -738,7 +784,6 @@ async function station(){
   onLanguage(()=>{
     showLanguage()
     labelPractice();showEngine();labelCamera();smartStatus()
-    $('track').textContent=say(tracking?'scramble.untrack':'scramble.track')
     if(checked)showCheck(checked)
     if(target)$('diagram').replaceChildren(puzzleOf(currentGroup).impl.render(target.initial))
     renderGroups();paint();hint()

@@ -114,6 +114,8 @@ export function settingsPanel({store,engine,camera,group,processor,onChange,demo
   const view=el('div','pair-fields')
   view.append(field(say('settings.side'),side),field(say('settings.wide'),style))
   const live=check(say('settings.live'),cfg.live)
+  const block=check(say('settings.blockWrong'),cfg.blockWrong)
+  block.querySelector('input').id='blockWrong'
   const save=check(say('settings.keep'),cfg.record)
   save.querySelector('input').disabled=!!store.temporary
   const display=check(say('settings.points'),cfg.showPoints)
@@ -133,7 +135,7 @@ export function settingsPanel({store,engine,camera,group,processor,onChange,demo
   const fail=el('p','dialog-alert')
   const manage=btn(say('settings.licenses'),()=>saveFile(new Blob([globalThis.GE_NOTICES],{type:'text/plain'}),'GodsEye-LICENSES.txt'),'link')
   if(native||decoderFor(group))box.append(field(say('settings.provider'),provider))
-  if(native)box.append(compute,view,live)
+  if(native)box.append(compute,view,live,block)
   box.append(save)
   if(native)box.append(display)
   box.append(status,info,fail)
@@ -142,7 +144,7 @@ export function settingsPanel({store,engine,camera,group,processor,onChange,demo
     const reset=provider.value!==cfg.provider
     await store.configure({cameraSide:side.value,wideNotation:style.value,
       live:live.querySelector('input').checked,record:save.querySelector('input').checked,
-      showPoints:display.querySelector('input').checked,model:net.value,locator:locator.value,provider:provider.value})
+      showPoints:display.querySelector('input').checked,blockWrong:block.querySelector('input').checked,model:net.value,locator:locator.value,provider:provider.value})
     if(reset)processor.reset()
     onChange(false)
     modal.close()
