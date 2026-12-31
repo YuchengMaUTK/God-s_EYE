@@ -62,6 +62,7 @@ npm run verify
 npm run test:browser
 npm run test:examples
 npm run test:pressure
+npm run test:language
 ```
 
 脚本会查找本机 Edge、Chrome 或 Chromium，也可设环境变量 `CHROME` 指向其可执行文件。测试使用临时浏览器配置、模拟输入和离线模式。第一次运行浏览器测试可能需要操作系统同意启动浏览器。

@@ -1,3 +1,4 @@
+import {zh} from './stored-text.js'
 import builtins from '../generated/cameras.js'
 
 // 分类只用标签和设备种类，不持久化文字、序列号或 deviceId。
@@ -12,9 +13,9 @@ export function closeStream(stream){
 }
 const input=d=>Object.freeze({kind:d?.kind||'videoinput',label:d?.label||'',port:d?.port})
 function specOf(spec){
-  if(typeof spec!=='string'||!/^(\d{2,5})x(\d{2,5})x(\d{1,3})$/.test(spec))throw Error('无效的相机规格')
+  if(typeof spec!=='string'||!/^(\d{2,5})x(\d{2,5})x(\d{1,3})$/.test(spec))throw Error(zh('cam.badSpec'))
   const [width,height,fps]=spec.split('x').map(Number)
-  if(width<16||height<16||width>16384||height>16384||fps<1||fps>480)throw Error('无效的相机规格')
+  if(width<16||height<16||width>16384||height>16384||fps<1||fps>480)throw Error(zh('cam.badSpec'))
   return {width,height,fps}
 }
 export function cameraRegistry(adapters=builtins){
@@ -22,10 +23,10 @@ export function cameraRegistry(adapters=builtins){
   // 非 UVC 采集可声明固定入口。枚举阶段不调用驱动，只有用户点击连接时才请求权限。
   const ports=adapters.flatMap(({meta,impl})=>(impl.ports||[]).map(({id,label})=>{
     if(!/^[a-z0-9_-]{1,48}$/.test(id)||typeof label!=='string'||!label.trim()||
-      remoteCamera(label)||typeof impl.open!=='function')throw Error('自定义相机入口无效 · '+meta.id)
+      remoteCamera(label)||typeof impl.open!=='function')throw Error(zh('cam.badPort',{id:meta.id}))
     return Object.freeze({kind:'videoinput',deviceId:'adapter:'+meta.id+':'+id,label,driver:meta.id,port:id})
   }))
-  if(new Set(ports.map(p=>p.deviceId)).size!==ports.length)throw Error('相机入口重名')
+  if(new Set(ports.map(p=>p.deviceId)).size!==ports.length)throw Error(zh('cam.dupPort'))
   function identify(d){
     if(ports.includes(d))return adapters.find(a=>a.meta.id===d.driver)
     if(remoteCamera(d?.label))return base
@@ -49,38 +50,38 @@ export function cameraRegistry(adapters=builtins){
     return {cameras,builtIn,external,chosen:cameras.find(d=>d.deviceId===requested)||builtIn||external||cameras[0]}
   }
   async function open({media,device,spec,active=()=>true}){
-    if(remoteCamera(device?.label))throw Error('请使用本机摄像头或 USB 相机')
+    if(remoteCamera(device?.label))throw Error(zh('cam.localOnly'))
     const adapter=identify(device),port=ports.includes(device)
     const request=Object.freeze({...specOf(spec),device:input(device)})
     const plans=(adapter.impl.constraints??base.impl.constraints)(request)
-    if(!Array.isArray(plans)||!plans.length||plans.length>6)throw Error('相机参数无效')
+    if(!Array.isArray(plans)||!plans.length||plans.length>6)throw Error(zh('cam.badParams'))
     const selected=device?.deviceId||''
     for(const [index,plan] of plans.entries()){
       let stream,acquired
       try{
-        if(!active())throw Error('连接已过期')
+        if(!active())throw Error(zh('cam.expired'))
         const constraints={...plan}
         delete constraints.deviceId
         if(selected&&!port)constraints.deviceId={exact:selected}
         const getStream=async()=>{
-          if(port||!media?.getUserMedia)throw Error('此采集入口不使用系统默认相机')
-          if(!active()||acquired)throw Error('相机申请已完成或已过期')
+          if(port||!media?.getUserMedia)throw Error(zh('cam.noDefault'))
+          if(!active()||acquired)throw Error(zh('cam.requestDone'))
           acquired=await media.getUserMedia({audio:false,video:constraints})
-          if(!active()){closeStream(acquired);throw Error('连接已过期')}
+          if(!active()){closeStream(acquired);throw Error(zh('cam.expired'))}
           return acquired
         }
         const handle=adapter.impl.open?await adapter.impl.open({request,constraints,getStream,active}):await getStream()
         stream=handle?.stream??handle
         if(handle?.close&&stream)stops.set(stream,()=>handle.close())
-        if(acquired&&acquired!==stream)throw Error('驱动必须归还所申请的视频轨')
+        if(acquired&&acquired!==stream)throw Error(zh('cam.returnTrack'))
 
-        if(!active())throw Error('连接已过期')
+        if(!active())throw Error(zh('cam.expired'))
         const tracks=stream.getVideoTracks(),track=tracks[0]
         if(tracks.length!==1||stream.getTracks().length!==1||track.readyState==='ended'||remoteCamera(track.label))
-          throw Error('需要一条来自本机相机的视频轨')
+          throw Error(zh('cam.oneTrack'))
         const actual=track.getSettings?.()??{}
         if(!port&&selected&&actual.deviceId&&actual.deviceId!==selected)
-          throw Error('设备已变化，请刷新列表并重新选择摄像头。')
+          throw Error(zh('cam.changed'))
         const real=device?.label?adapter:identify(track)
         return {stream,deviceId:port?selected:actual.deviceId||selected,driver:real.meta.id,source:real.impl.source,
           requested:spec,attempts:index+1}

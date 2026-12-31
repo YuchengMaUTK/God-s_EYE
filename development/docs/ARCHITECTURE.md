@@ -38,6 +38,14 @@ adapter.json + index.js → tools/catalog.mjs → src/generated/
 6. 三阶沿用原有视觉和末态核验。二、四、五阶默认保留计时与录像，可在详情输入实际手序。若已安装对应解码器，停表或导入后提交给独立 Worker。新项目的自动结果必须具有有效时间和可复原手序。新项目不使用三阶停表门控、CFOP 分段、盲拧分组或姿态补算。
 7. 三阶已获得完整手序时，复算失败会保留原有结果，明确未复原的原版判定逻辑保持不变。项目手录也必须重新校验，不能手工指定成功标志。
 
+## 界面语言
+
+- 界面文字都在 `src/locales/`，每种语言一个文件。新增语言时放入同结构的文件即可，构建扫描目录并生成清单，页首自动多出一个按钮。译法见[术语表](GLOSSARY.md)，条目语法见 `src/core/i18n.js`。
+- `say('条目',{参数})` 取当前语言的文字。页面模板用 `data-say`、`data-say-title`、`data-say-aria-label` 标明条目。由数据推出的名称在 `src/local/labels.js`。
+- 会写进成绩、录像说明或跨线程传递的句子用 `zh('条目')`，始终是 `src/core/stored-text.js` 里的中文原句。显示时经 `sayStored()` 反查再翻译，因此切换语言不改数据，旧成绩也能显示英文。这个文件只增不改，要调整中文措辞请在 `zh.js` 覆盖同名条目。
+- 诊断包中的 JSON 保留中文原句，`README.txt`、复制的复盘和动画文件名跟随界面语言。
+- `npm test` 核对条目、占位符和漏抽的文字。`npm run test:language` 打开每个页面和弹窗，核对中文与抽取前一致、英文没有中文、两种宽度下没有撑破，并在计时中切换语言。
+
 ## 三阶还原路径
 
 `src/adapters/puzzles/333/worker.js` 串行处理初始化、预览、连续帧、结束、离线录像和姿态测量。`network.js` 承担 RGB 预处理和热图契约，`src/core/compute.js` 提供设备会话。`vision/track.js` 负责定位和裁剪。`vision/engine.js` 调用三阶 Wasm 进行格心提取、几何拟合和动作搜索。遮挡时可从同一原片重新定位，并尝试几何校正。`blind/bld-search.js` 与 `src/engine/blind.cpp` 增加中层动作。`review/` 和 `blind/` 分别处理原有分段、相对坐标、播放、导出和盲拧分组。
