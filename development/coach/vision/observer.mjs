@@ -5,7 +5,8 @@ import {Network} from '../../src/adapters/puzzles/333/network.js'
 import {Engine} from '../../src/adapters/puzzles/333/vision/engine.js'
 import {Tracker} from '../../src/adapters/puzzles/333/vision/track.js'
 import {FACELETS,dot} from '../../src/adapters/puzzles/333/review/model-state.js'
-import {readGrid,photograph} from './face-grid.mjs'
+import {readGrid,photograph,lightPoints} from './face-grid.mjs'
+import {Lighting,LiveColours} from './lighting.mjs'
 
 const clock=()=>performance.now()
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
@@ -72,6 +73,12 @@ function extract(engine,row){
 }
 export class Observer {
   engine=new Engine()
+  constructor(mode='C'){
+    if(mode!=='A'){
+      this.light=new Lighting(mode)
+      this.history=new LiveColours()
+    }
+  }
   async start(entries){
     const a=new Assets(entries)
     this.net=new Network(a)
@@ -81,7 +88,13 @@ export class Observer {
     this.reset()
     return this.net.describe()
   }
-  reset(){this.anchor=null;this.tracker=null;this.dim='';this.misses=0;this.seek=0}
+  // Called on handoff to practice too. Keep the illumination of this room
+  // until the worker closes, but never carry sticker history across resets.
+  reset(handoff=false){
+    this.anchor=null;this.tracker=null;this.dim='';this.misses=0;this.seek=0
+    this.history?.clear()
+    if(handoff)this.light?.resume()
+  }
   async observe(image,t,type='read'){
     const time=clock(),dim=image.width+'x'+image.height
     if(this.dim!==dim){this.reset();this.dim=dim}
@@ -98,10 +111,17 @@ export class Observer {
     const pred=await this.net.run('A',[rgba])
     const row=this.engine.unpack(pred,rgba),inferred=clock()
     const {camera,...result}=extract(this.engine,row)||{}
+    if(this.light){
+      this.light.begin(t,image)
+      if(!camera||scanning)this.history.clear()
+    }
     if(scanning&&camera){
-      const face=readGrid(camera,row,rgba,roi,image)
+      const face=readGrid(camera,row,rgba,roi,image,this.light)
       if(type==='photo'&&face&&!face.reason)face.photo=photograph(image,face.grid)
       result.face=face
+    }
+    if(camera&&this.light&&(!scanning||this.light.directional)){
+      lightPoints(camera,rgba,roi,result.points,this.light,scanning?null:this.history,t,result.face?.plane)
     }
     const next=recenter(roi,row.matrix)
     if(camera&&next&&(!scanning||result.face?.seen>=5)){

@@ -3,6 +3,7 @@
 import {FACES,names} from '../cube.mjs'
 import {calibrated,describe,warmPair,warmHue} from './evidence.mjs'
 import {rotateFace} from './face-order.mjs'
+import {preferred} from './lighting.mjs'
 
 const median=a=>a.sort((a,b)=>a-b)[a.length>>1]
 const colour=cell=>describe(cell.p).best
@@ -49,14 +50,15 @@ export function duplicate(shot,older){
 
 // Both the live badge and the shutter use the same short, stable observation.
 function combine(rows,i){
-  const items=rows.map(f=>f.cells[i])
+  const items=preferred(rows.map(f=>f.cells[i]))
   const p=Array(6).fill(0)
-  for(const c of items)for(let k=0;k<6;k++)p[k]+=c.p[k]*Math.max(.15,c.w)
+  for(const c of items)for(let k=0;k<6;k++)p[k]+=c.p[k]*Math.max(.15,c.w)*(c.keep??1)
   const sum=p.reduce((a,b)=>a+b,0)
-  const rgb=[0,1,2].map(k=>median(items.map(c=>c.rgb[k])))
+  const clean=items.filter(c=>c.keep==null||c.keep>=.55)
+  const rgb=[0,1,2].map(k=>median(clean.map(c=>c.rgb[k])))
   const evidence=p.map(v=>v/(sum||1))
   // Keep independent colour samples for calibration without retaining frames.
-  const samples=items.map(({p,w,rgb})=>({p,w,rgb}))
+  const samples=clean.map(({p,w,rgb})=>({p,w,rgb}))
   return {rgb,p:i===4?centreVote(evidence,rgb):evidence,samples}
 }
 
@@ -75,6 +77,14 @@ function readCentre(cells,previous){
   const refs=Array(6).fill(null)
   refs.warm=warmReference(previous,cells)
   return centreOf({p:calibrated(c.p,c.rgb,refs)})
+}
+
+// Shared by capture and the offline colour-only evaluation on aligned grids.
+export function readShot(rows,best,previous=[]){
+  const cells=best.cells.map((cell,i)=>({...combine(rows,i),w:cell.w}))
+  const slot=readCentre(cells,previous.filter(Boolean))
+  const colors=cells.map((c,i)=>i===4?slot||'-':colour(c)).join('')
+  return {cells,slot,photo:best.photo,colors,confirmed:false}
 }
 
 // A colour collision does not establish that two photographs show the same
@@ -165,12 +175,9 @@ export class FaceBurst{
     const rows=this.steadyRows
     const best=rows.filter(f=>f.photo).sort((a,b)=>b.quality-a.quality)[0]
     if(!best||rows.length<2||last.time-rows[0].time<75)return {error:'请保持不动，等镜头对焦'}
-    const cells=best.cells.map((cell,i)=>({...combine(rows,i),w:cell.w}))
-    const slot=readCentre(cells,previous.filter(Boolean))
-    const colors=cells.map((c,i)=>i===4?slot||'-':colour(c)).join('')
-    const shot={cells,slot,photo:best.photo,colors,confirmed:false}
+    const shot=readShot(rows,best,previous)
     if(best.captureId!=null)shot.captureId=best.captureId
-    const verdict=inspectFace(shot,slot,previous,expected)
+    const verdict=inspectFace(shot,shot.slot,previous,expected)
     if(verdict.conflict)return {...verdict,candidate:shot}
     if(verdict.error)return verdict
     return {shot}

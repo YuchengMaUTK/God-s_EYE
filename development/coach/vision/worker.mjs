@@ -7,7 +7,7 @@ onmessage=({data})=>{
       const {type,id,image,t,files}=data
       let value
       if(type==='boot')value=await observer.start(files)
-      else if(type==='reset')observer.reset()
+      else if(type==='reset')observer.reset(true)
       else if(['read','face','photo'].includes(type))value=await observer.observe(image,t,type)
       else throw Error('无效的相机任务')
       const pixels=value?.face?.photo?.data

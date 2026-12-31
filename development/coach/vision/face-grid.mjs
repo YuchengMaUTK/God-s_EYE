@@ -1,21 +1,22 @@
 // Geometry is anonymous. Use the most front-facing plane of the fitted cube
 // and keep screen order. Never infer the global "up" direction from one face.
 import {FACELETS} from '../../src/adapters/puzzles/333/review/model-state.js'
+import {inspect} from './lighting.mjs'
 
 const median=a=>a.sort((x,y)=>x-y)[a.length>>1]
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const times=(n,f)=>Array.from({length:n},(_,i)=>f(i))
 
-function plane(c){
+function plane(c,front){
   const transform=v=>[0,1,2].map(j=>c[j]*v[0]+c[j+3]*v[1]+c[j+6]*v[2])
-  const faces=times(6,i=>FACELETS[9*i+4])
-  const front=faces.sort((a,b)=>transform(b.n)[2]-transform(a.n)[2])[0]
+  const primary=!front
+  front??=times(6,i=>FACELETS[9*i+4]).sort((a,b)=>transform(b.n)[2]-transform(a.n)[2])[0]
   const center=transform(front.n).map(x=>1.495*x)
   const projectAxis=delta=>transform(FACELETS[front.index+delta].pos.map((x,j)=>x-front.pos[j]))
   let u=projectAxis(1),v=projectAxis(3)
   // Rotate the two basis vectors together. A reflection would change chirality.
-  for(let k=0;k<4;k++){
+  for(let k=0;primary&&k<4;k++){
     if(u[0]+v[1]>=Math.abs(v[0]-u[1]))break
     ;[u,v]=[v,u.map(x=>-x)]
   }
@@ -24,19 +25,39 @@ function plane(c){
     const scale=c[11]/(1-c[12]*(center[2]+u[2]*x+v[2]*y))
     return [c[9]+a*scale,c[10]+b*scale]
   }
-  return {point,normal:transform(front.n)}
+  return {point,normal:transform(front.n),index:front.index}
 }
 
-function patch(rgba,point,x,y,rim){
+function patch(rgba,point,x,y,rim,light,compact=false){
   // Near the middle, ignore the little disk often occupied by a printed logo.
   const channels=[[],[],[]]
-  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
-    if(rim&&Math.max(Math.abs(i),Math.abs(j))<3)continue
-    const [u,v]=point(x+i*(rim?.105:.068),y+j*(rim?.105:.068))
+  const limit=compact?2:3,step=compact?(rim?.1575:.102):(rim?.105:.068)
+  for(let j=-limit;j<=limit;j++)for(let i=-limit;i<=limit;i++){
+    if(rim&&Math.max(Math.abs(i),Math.abs(j))<limit)continue
+    const [u,v]=point(x+i*step,y+j*step)
     const off=4*(clamp(Math.round(v),0,191)*192+clamp(Math.round(u),0,191))
     for(let k=0;k<3;k++)channels[k].push(rgba[off+k])
   }
-  return channels.map(median)
+  return light?inspect(channels):{rgb:channels.map(median)}
+}
+
+// All reliably visible planes contribute, including those seen between two
+// countdowns. In scan mode the principal plane is already sampled in readGrid.
+export function lightPoints(c,rgba,roi,points,light,history,t,skip){
+  const planes=[],items=[]
+  for(const pt of points){
+    const f=Math.floor(pt.i/9)
+    if(f===skip||pt.d>.18)continue
+    const {normal:n,point}=planes[f]??=plane(c,FACELETS[9*f+4])
+    if(n[2]<.38)continue
+    const i=pt.i%9,x=i%3-1,y=Math.floor(i/3)-1
+    const obs=patch(rgba,point,x,y,i===4,light,true)
+    const risk=light.rate(obs,n,pt.x,pt.y,c,pt.d<.10?pt.w:0)
+    if(history)items.push({...obs,risk,n,point:pt,w:pt.w,p:pt.p,
+      x:roi.x+((pt.x+.5)/192-.5)*roi.w,y:roi.y+((pt.y+.5)/192-.5)*roi.h,
+      size:c[11]*Math.min(roi.w,roi.h)/192})
+  }
+  history?.apply(items,t)
 }
 
 // A network may still see the sticker colours during a fast motion. Check
@@ -76,8 +97,8 @@ function surfaceVote(surface,point,x,y,rim){
   return {p:p.map(v=>v/(mass||1)),cover:mass/(255*count)}
 }
 
-export function readGrid(c,row,rgba,roi,image){
-  const {point,normal}=plane(c)
+export function readGrid(c,row,rgba,roi,image,light,projection=plane(c)){
+  const {point,normal,index}=projection
   const raw=times(16,i=>point(i%4-1.5,Math.floor(i/4)-1.5))
   if(!raw.flat().every(Number.isFinite))return null
   const grid=raw.map(([x,y])=>[roi.x+((x+.5)/192-.5)*roi.w,roi.y+((y+.5)/192-.5)*roi.h])
@@ -106,7 +127,13 @@ export function readGrid(c,row,rgba,roi,image){
     const vote=surfaceVote(row.surface,point,x,y,i===4)
     const blend=(i===4?.68:.30)*vote.cover
     const p=found<0?vote.p:vote.p.map((v,k)=>(1-blend)*m[found+3+k]+blend*v)
-    return {rgb:patch(rgba,point,x,y,i===4),p,w:weight,cover:vote.cover}
+    const sample=patch(rgba,point,x,y,i===4,light)
+    const cell={rgb:sample.rgb,p,w:weight,cover:vote.cover}
+    if(light){
+      cell.glare=sample.glare
+      cell.risk=light.rate(sample,normal,pos[0],pos[1],c,weight*vote.cover)
+    }
+    return cell
   })
   const edge=contrast(rgba,point)
   const clipped=grid.some(p=>p.some(x=>x<.003||x>.997))||raw.some(p=>p.some(x=>x<-2||x>193))
@@ -118,7 +145,7 @@ export function readGrid(c,row,rgba,roi,image){
     q.cover<(i===4?.34:q.w>.4?.55:.72)))reason='请露出九格，别用手指挡住贴纸'
   else if(edge<14)reason='请稳住魔方，让镜头对焦'
   const quality=mass+.012*Math.min(115,edge)+normal[2]*2-error
-  return {grid,cells,seen,quality,edge,reason}
+  return {grid,cells,seen,quality,edge,reason,plane:index==null?null:Math.floor(index/9)}
 }
 
 // Save a rectified photograph from the exact bitmap used for inference. Grid
