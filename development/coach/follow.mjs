@@ -17,7 +17,15 @@ export function setupFollow(scene){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let active=false,mode='eye',stream,map,peek=null,drag,frame=0,motion=null,prevTime=0
   let image,target,slot,shown,lastGood=-Infinity,lastStable=-Infinity,count=0,rateAt=0,watchdog,restore
+  const align=$('alignEyes')
+  let calibration=null
+  function cancelCalibration(){
+    clearTimeout(calibration)
+    calibration=null
+    align.disabled=false
+  }
   function choices(on){
+    cancelCalibration()
     menu.hidden=!on
     toggle.setAttribute('aria-expanded',String(on))
     if(on){
@@ -38,14 +46,23 @@ export function setupFollow(scene){
     resume()
   }
   menu.querySelectorAll('button[data-pov]').forEach(b=>b.onclick=()=>choose(b.dataset.pov))
-  $('alignEyes').onclick=()=>{
-    if(!active||!stream.target||stream.steady<3||time()-lastStable>260||time()-lastGood>220){
-      $('followNote').textContent='暂时看不稳。让镜头看到相邻两面，停半秒再点。'
-      return
-    }
+  function calibrate(){
+    if(!active||document.hidden||!stream.target||stream.steady<3||time()-lastStable>260||time()-lastGood>220)return false
     map=eyeMap(stream.target)
     choose('eye')
     notify('已对齐我的视角。白色中心在上，绿色中心朝自己。')
+    return true
+  }
+  // A slow renderer can leave a gap between reliable samples. Wait briefly
+  // for fresh observations rather than relaxing the stability criteria.
+  align.onclick=()=>{
+    if(calibrate())return
+    align.disabled=true
+    $('followNote').textContent='正在校准，请保持白顶绿前，让镜头看到相邻两面。'
+    calibration=setTimeout(()=>{
+      cancelCalibration()
+      $('followNote').textContent='暂时看不稳。让镜头看到相邻两面，停半秒再点。'
+    },2400)
   }
   function readGrip(r){
     const next=grip(r,shown)
@@ -134,6 +151,7 @@ export function setupFollow(scene){
     if(!stream.accept(r,t))return
     lastGood=now
     if(status==='steady')lastStable=now
+    if(calibration!==null&&status==='steady')calibrate()
     if(bar.dataset.held==='true'){shown=null;bar.dataset.held='false'}
     if(!frame&&(old!==stream.current||!shown))draw(now)
     if(stream.current!==stream.target)queue()

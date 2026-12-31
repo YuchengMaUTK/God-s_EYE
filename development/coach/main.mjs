@@ -644,7 +644,7 @@ function movable(){
   let grab=null
   const handle=$('handle')
   handle.onpointerdown=e=>{
-    if(e.button||e.target.closest('button')||source==='manual')return
+    if(e.button||e.target.closest('button')||!sample())return
     const r=model.getBoundingClientRect()
     grab={x:e.clientX-r.x,y:e.clientY-r.y,id:e.pointerId}
     handle.setPointerCapture(e.pointerId)

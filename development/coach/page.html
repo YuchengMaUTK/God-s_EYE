@@ -33,16 +33,30 @@
   <div id="scene" class="scene" data-source="sample">
     <div class="footage">
       <video id="film" muted playsinline preload="metadata" poster="data:image/jpeg;base64,@@POSTER@@"></video>
-      <video id="live" muted playsinline hidden></video>
       <div id="reticle" aria-hidden="true" hidden><b></b><b></b><b></b><b></b></div>
     </div>
     <div class="scene-top">
       <button data-action="source" id="sourcePicker" class="glass"><b class="lamp"></b><span id="sourceName">实拍示例</span><i data-i="down"></i></button>
       <button class="glass" id="camOff" data-action="endCamera" aria-label="关闭摄像头并保留练习" title="关闭摄像头，保留练习记录" hidden><i data-i="stop"></i><span>关闭相机</span></button>
       <div class="scene-tools">
-        <button data-action="highlight" class="glass switch" aria-pressed="true" title="每三秒检查重点块"><i data-i="focus"></i>自动高亮<b></b></button>
+        <button data-action="highlight" class="glass switch" aria-pressed="true" aria-label="自动高亮" title="每三秒检查重点块"><i data-i="focus"></i>自动高亮<b></b></button>
         <button data-action="full" class="glass square" title="放大练习区" aria-label="放大练习区"><i data-i="expand"></i></button>
       </div>
+    </div>
+    <div id="cameraDock">
+      <button type="button" id="lensToggle" aria-label="放大取景画面" title="放大取景画面" aria-expanded="false">
+        <span id="lensImage">
+          <video id="live" muted playsinline hidden></video>
+          <span id="frameBox" aria-hidden="true" hidden></span>
+        </span>
+        <i data-i="expand"></i><i data-i="shrink"></i>
+      </button>
+      <div id="trackPanel" hidden>
+        <div class="trackRead glass"><b class="lamp"></b><span id="trackStatus" role="status">正在连接</span><strong id="justTurned"></strong></div>
+        <button class="glass" id="retryLive" data-action="scan" title="保存本次练习并重新扫描"><i data-i="scan"></i>重扫</button>
+      </div>
+      <div id="frameNote" role="status" hidden></div>
+      <div id="lensHelp">手肘搭在桌上，把屏幕上沿朝自己收一点，让镜头向下。<br>慢慢翻转，给魔方四周留出余量。点画面返回陪练。</div>
     </div>
     <div class="float" id="model">
       <header id="handle">
@@ -58,16 +72,14 @@
         <button id="followBack" hidden>恢复跟随</button>
         <span id="followHz" title="每秒完成识别的画面数"></span>
       </div>
-      <button type="button" id="seeTarget" hidden></button>
-      <button data-action="hint" id="prompt"><i data-i="playCircle"></i><span>查看下一步</span></button>
+      <div class="modelActions">
+        <button type="button" id="seeTarget" hidden></button>
+        <button data-action="hint" id="prompt"><i data-i="playCircle"></i><span>查看下一步</span></button>
+      </div>
     </div>
     <div id="solo-tools" hidden>
       <div id="axes"></div>
       <div id="guidebar" hidden></div>
-      <div id="trackPanel" hidden>
-        <div class="trackRead glass"><b class="lamp"></b><span id="trackStatus" role="status">正在连接</span><strong id="justTurned"></strong></div>
-        <button class="glass" id="retryLive" data-action="scan" title="保存本次练习并重新扫描"><i data-i="scan"></i>重扫</button>
-      </div>
       <div class="pad" id="pad"></div>
     </div>
     <div class="film-controls" id="player">

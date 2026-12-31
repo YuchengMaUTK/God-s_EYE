@@ -8,6 +8,20 @@
 .scanWelcome p{max-width:470px;margin:9px auto;line-height:1.85}
 .scanWelcome .captureSteps{margin:16px 0 28px;width:min(100%,410px)}
 #enableCam{min-height:44px;padding:0 36px;font-size:16px}
+.scanStart{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.scanStart .light{min-height:44px;color:#415982}
+.setupTips{display:flex;flex-direction:column;justify-content:center;padding:16px;gap:13px;background:#f3f7ff;border-radius:15px}
+.setupTips h2{font-size:18px}
+.setupTips p{font-size:14px;line-height:1.65;color:#405674}
+#setupNote{font-size:15px;color:var(--blue)}
+#setupFrame[data-tone=ok]+.setupTips strong{color:var(--mint)}
+#setupFrame[data-tone=bad]+.setupTips strong{color:#a94609}
+@media(max-width:640px),(max-height:600px){
+  .setupTips{padding:12px;gap:5px}
+  .setupTips p{font-size:13px}
+  .setupTips h2{font-size:16px}
+  .scanStart #enableCam{padding:0 15px}
+}
 .scanWelcome small{margin-top:13px}
 #returnReview{margin-top:10px}
 .captureSteps{list-style:none;padding:0;margin:0 auto;display:flex;align-items:center;justify-content:center;max-width:500px}

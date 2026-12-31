@@ -21,8 +21,6 @@
 #seeTarget:before{content:"";background:#ff0989;width:10px;height:10px;border:2px solid white;box-shadow:0 0 0 1px #ff58ac;border-radius:4px}
 #seeTarget.behind,#seeTarget:hover{background:#ffe2ef;color:#841044}
 .scene[data-source=manual] #seeTarget{position:absolute;left:7px;top:0;z-index:2}
-.scene[data-source=live] #model:has(#seeTarget:not([hidden])) #prompt{margin-top:6px}
-.scene[data-source=live] #cube{min-height:56px;margin-block:2px}
 .scene[data-source=live] #model:has(#selectedBlock:not([hidden])) #followMode{display:none}
 @media(max-width:960px),(max-height:690px){
   #gripBar,#gripNames,#handle #followMode,#followBack,#seeTarget{font-size:11px}
@@ -31,8 +29,6 @@
   #followHz{font-size:10px}
 }
 @media(max-width:680px){
-  .scene[data-source=live]:not(.zoom) .float{width:min(163px,46%)}
-  .scene[data-source=live]:not(.zoom) #cube{height:clamp(70px,21vw,116px)}
   #handle #followMode{gap:0}
   #handle #followMode i{width:11px}
   #followChoices{right:8px;top:8px;width:min(310px,calc(100% - 16px));max-height:calc(100% - 16px)}
@@ -44,5 +40,4 @@
 }
 @media(max-height:640px){
   .scene[data-source=live] #handle{min-height:22px}
-  .scene[data-source=live] #cube{min-height:32px}
 }

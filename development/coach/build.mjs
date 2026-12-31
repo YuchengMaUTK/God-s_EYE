@@ -51,7 +51,11 @@ const app=await build({entryPoints:['coach/main.mjs'],write:false,format:'iife',
           .replace("if(!['w','a','s','d','r'].includes(e.key.toLowerCase()))return","if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key))return")
           .replace("const key=e.key.toLowerCase()","const key=({ArrowLeft:'a',ArrowRight:'d',ArrowUp:'w',ArrowDown:'s',Home:'r'})[e.key]")
           .replace("W、A、S、D","方向键")
-          .replace("Math.min(2.5,window.devicePixelRatio||1)","Math.max(1.5,Math.min(2.5,window.devicePixelRatio||1))")
+          // The large live view can occupy most of the stage. Keep the small
+          // cards supersampled without rendering millions of pixels per turn.
+          .replace("Math.min(2.5,window.devicePixelRatio||1)",`last.rows?
+            Math.min( Math.max(1,Math.min(2,window.devicePixelRatio||1)),900/Math.max(canvas.clientWidth,canvas.clientHeight) ):
+            Math.max(1.5,Math.min(2.5,window.devicePixelRatio||1))`)
           .replace('drawState(context,last,basis(bottom,yaw,pitch)','drawState(context,last,last.rows||basis(bottom,yaw,pitch)')
           .replace('return {reset,render(next){','return {camera:()=>({rows:last?.rows||basis(bottom,yaw,pitch),zoom}),reset,render(next){')
           // Level 3 marks the target cubie independently of the layer cue (2).
@@ -72,7 +76,7 @@ const app=await build({entryPoints:['coach/main.mjs'],write:false,format:'iife',
     }
   }]})
 const data=jsonScript({files,worker:await worker})
-const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','responsive','camera','profile','d0','cross','follow'].map(n=>text('coach/'+n+'.css')).join('\n'))
+const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','responsive','camera','profile','d0','cross','follow','twin'].map(n=>text('coach/'+n+'.css')).join('\n'))
  .replaceAll('@@LOGO@@',base('src/logo.png'))
  .replace('@@VISION@@',()=>data)
  .replace('@@NOTICES@@',()=>jsonScript(text('THIRD_PARTY_NOTICES.txt')))

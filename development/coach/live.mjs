@@ -2,10 +2,12 @@ import {Vision,watch} from './vision/camera.mjs'
 import {TurnTracker} from './vision/turns.mjs'
 import {$} from './ui.mjs'
 import {fmt} from './cube.mjs'
+import {viewfinder} from './viewfinder.mjs'
 
 export function livePractice({video,state,context,onMoves,onError,onView}){
   const vision=context?.vision||new Vision()
   const tracker=new TurnTracker(state,context)
+  const preview=viewfinder(video)
   const status=$('trackStatus'),last=$('justTurned')
   let stopped=false,stopWatch,lastSeen=-Infinity,steadyAt=-Infinity,lastKnown=-Infinity
   let waitingSince=null,recoveredUntil=-Infinity
@@ -17,15 +19,17 @@ export function livePractice({video,state,context,onMoves,onError,onView}){
   }
   const stop=()=>{
     if(stopped)return
-    stopped=true;stopWatch?.();vision.close()
+    stopped=true;stopWatch?.();vision.close();preview.stop()
     document.removeEventListener('visibilitychange',onVisibility)
     video.removeEventListener('pause',onPause)
   }
   const fail=err=>{if(!stopped){stop();onError(err)}}
   function onPause(){
+    preview.reset()
     if(!stopped)show('相机暂停，请重新对准魔方','warning')
   }
   function onVisibility(){
+    preview.reset()
     tracker.gap()
     waitingSince=null
     lastSeen=steadyAt=lastKnown=-Infinity
@@ -35,6 +39,7 @@ export function livePractice({video,state,context,onMoves,onError,onView}){
     if(stopped||document.hidden)return
     const {status:q,actions,state:next,recovered,anchored,seen,rotation}=tracker.read(frame)
     if(q==='stale')return
+    preview.read(frame)
     const t=frame.t
     onView?.(rotation,t,q)
     if(q==='commit'){

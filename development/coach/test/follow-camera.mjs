@@ -68,6 +68,7 @@ await run('dist/GodsEye-Coach.html',async page=>{
   await page.click('#followMode')
   await snapshot('settings')
   await page.click('#alignEyes')
+  await page.waitForSelector('#followChoices[hidden]',{timeout:3500})
   await pause(320)
   await check('calibrated',whiteTop)
   assert.equal(await grip(),'UF')

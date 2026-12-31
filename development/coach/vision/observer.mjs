@@ -7,6 +7,7 @@ import {Tracker} from '../../src/adapters/puzzles/333/vision/track.js'
 import {FACELETS,dot} from '../../src/adapters/puzzles/333/review/model-state.js'
 import {readGrid,photograph,lightPoints} from './face-grid.mjs'
 import {Lighting,LiveColours} from './lighting.mjs'
+import {projectBounds} from './framing.mjs'
 
 const clock=()=>performance.now()
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
@@ -111,6 +112,7 @@ export class Observer {
     const pred=await this.net.run('A',[rgba])
     const row=this.engine.unpack(pred,rgba),inferred=clock()
     const {camera,...result}=extract(this.engine,row)||{}
+    if(camera&&!scanning)result.box=projectBounds(camera,roi)
     if(this.light){
       this.light.begin(t,image)
       if(!camera||scanning)this.history.clear()

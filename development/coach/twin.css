@@ -1,0 +1,166 @@
+/* A single large model and one live video. Recorded and keyboard lessons
+   keep their existing layouts. Both sizes of the preview use the same track. */
+.modelActions{display:contents}
+#cameraDock,#lensHelp{display:none}
+.scene[data-source=live]{
+  --edge:clamp(12px,1.25vw,23px);
+  --rail:clamp(165px,24%,288px);
+  display:grid;grid-template-columns:minmax(0,1fr) var(--rail);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  padding:var(--edge);column-gap:var(--edge);row-gap:10px;
+  background:radial-gradient(ellipse at 40% 44%,white 5%,#f4f8ff 65%,#edf3fc);
+  container-type:size;container-name:practice
+}
+.scene[data-source=live]:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(#99afd2 .8px,transparent 1.1px) center / 21px 21px;
+  mask-image:radial-gradient(ellipse at 40% 48%,transparent 20%,#0004 76%)
+}
+.scene[data-source=live] .footage{display:none}
+.scene[data-source=live] #model{
+  position:relative;inset:auto;width:100%;max-height:none;max-width:none;
+  grid-area:1/1/4/2;min-width:0;min-height:0;
+  padding:0;box-shadow:none;background:none;border:0;backdrop-filter:none;z-index:1
+}
+.scene[data-source=live] #handle{align-self:flex-start;cursor:default;gap:5px}
+.scene[data-source=live] #handle>i,.scene[data-source=live] [data-action=zoom]{display:none}
+.scene[data-source=live] #handle button,.scene[data-source=live] .glass{
+  color:#374d73;background:#ffffffde;border:1px solid #dce5f2;border-radius:9px;backdrop-filter:none;
+  height:32px;box-shadow:0 2px 5px #23387306;white-space:nowrap
+}
+.scene[data-source=live] #handle button:hover,.scene[data-source=live] button.glass:hover,
+.scene[data-source=live] #handle [aria-expanded=true]{color:var(--blue);background:white;border-color:#aec5f4}
+.scene[data-source=live] #handle #followMode{padding:0 10px;gap:6px;font-size:13px}
+.scene[data-source=live] #handle .icon{width:32px}
+.scene[data-source=live] #gripBar{position:absolute;top:0;right:0;min-height:32px;gap:14px}
+.scene[data-source=live] #gripNames{gap:6px;font-size:14px;font-weight:500}
+.scene[data-source=live] #gripNames i{border-radius:50%;width:13px;height:13px}
+.scene[data-source=live] #gripNames span{margin:0 4px;height:14px}
+.scene[data-source=live] #followBack{font-size:13px;color:var(--blue);font-weight:600}
+.scene[data-source=live] #cube{
+  flex:1 1 0;min-height:0;width:100%;height:auto;margin:0;
+  align-self:center;container-type:size
+}
+/* The scale uses the shorter side. Avoid shading large transparent margins. */
+.scene[data-source=live] #cube canvas{
+  width:min(100cqw,115cqh);height:min(100cqh,115cqw);
+  left:50%;top:50%;transform:translate(-50%,-50%)
+}
+.scene[data-source=live] #cube:after{width:min(72%,45vh)}
+.scene[data-source=live] .modelActions{display:flex;gap:10px;justify-content:center;align-items:center}
+.in-cross .scene[data-source=live] .modelActions{min-height:35px}
+.scene[data-source=live] #model .modelActions button{
+  width:auto;margin:0;min-height:35px;padding:6px 16px;font-size:14px;border-radius:10px
+}
+.scene.guided[data-source=live] #model .modelActions button{display:none}
+.scene.guided[data-source=live] #cube{margin-bottom:45px}
+.scene[data-source=live] #solo-tools{inset:auto calc(var(--rail) + 2 * var(--edge)) var(--edge) var(--edge)}
+.scene[data-source=live] #guidebar{bottom:0}
+.scene[data-source=live] #followChoices{left:var(--edge);right:auto;top:calc(38px + var(--edge));max-height:calc(100% - 45px - var(--edge))}
+.scene[data-source=live] #menu{left:auto;right:var(--edge);top:calc(38px + var(--edge))}
+
+/* Keep the full sensor frame visible, even with 4:3 and portrait cameras. */
+.scene[data-source=live] .scene-top{position:static;grid-area:1/2;gap:4px}
+.scene[data-source=live] .scene-tools{position:absolute;bottom:var(--edge);right:var(--edge);gap:6px}
+.scene[data-source=live] .scene-top button{font-size:12px;gap:6px;padding:0 9px}
+.scene[data-source=live] .scene-top .square{padding:0;width:32px}
+.scene[data-source=live] #sourcePicker,.scene[data-source=live] #camOff{
+  background:none;border-color:transparent;box-shadow:none;padding:0 3px
+}
+.scene[data-source=live] #sourcePicker{padding-left:5px;font-weight:600}
+.scene[data-source=live] #camOff{margin-right:0;color:#5b708e}
+.scene[data-source=live] #camOff i{color:#b85b5a}
+.scene[data-source=live] .lamp{background:#12b494;box-shadow:0 0 0 3px #12b49419}
+.scene[data-source=live] #cameraDock{
+  --ar:1.777778;--corner:#65ffdb;
+  grid-area:2/2;display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;z-index:2
+}
+#lensToggle{
+  position:relative;display:block;overflow:hidden;isolation:isolate;
+  aspect-ratio:var(--ar);width:100%;max-height:min(42cqh,235px);
+  min-height:0;flex-shrink:1;container-type:size;container-name:lens;
+  background:#14213a;border-radius:14px;
+  box-shadow:0 3px 12px #0b1f4721,0 0 0 2px white;cursor:zoom-in
+}
+#lensImage{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(100cqw,100cqh * var(--ar));aspect-ratio:var(--ar);overflow:hidden
+}
+#live{width:100%;height:100%;display:block;object-fit:contain}
+#frameBox{
+  pointer-events:none;position:absolute;border:2px solid var(--corner);border-radius:7px;
+  clip-path:polygon(0 0,24% 0,24% 24%,76% 24%,76% 0,100% 0,100% 24%,76% 24%,76% 76%,100% 76%,100% 100%,76% 100%,76% 76%,24% 76%,24% 100%,0 100%,0 76%,24% 76%,24% 24%,0 24%);
+}
+#lensToggle i{position:absolute;right:5px;bottom:5px;color:white;background:#101d3499;
+  border-radius:6px;padding:4px;width:23px;height:23px;opacity:.8}
+#lensToggle:hover i{opacity:1;background:#101d34cc}
+#lensToggle[aria-expanded=false] [data-i=shrink],#lensToggle[aria-expanded=true] [data-i=expand]{display:none}
+#cameraDock:not([data-side=""]) #frameBox{--corner:#ffb142}
+#cameraDock:not([data-side=""]) #lensToggle{box-shadow:0 0 0 3px #ffac34}
+#frameNote{padding:6px 8px;text-align:center;background:#ffedcc;color:#8f4605;border-radius:9px;font-size:14px;font-weight:600}
+#cameraDock #trackPanel{gap:3px}
+#cameraDock #trackPanel .glass{background:none;box-shadow:none;white-space:normal;height:auto;min-height:29px;
+  padding:3px 4px;gap:5px;font-size:12px;border:none}
+#cameraDock #trackPanel .trackRead{color:var(--mint);justify-content:flex-start}
+#cameraDock #trackPanel .lamp{display:none}
+#cameraDock #trackPanel [data-kind=warning]{color:#a24a07;background:#fff0d5}
+#cameraDock #trackPanel [data-kind=wait]{color:#5e708a}
+#cameraDock #trackStatus{flex:0 1 auto;min-width:0}
+#cameraDock #justTurned:not(:empty){padding:0 0 0 6px;border-color:#cdd7e4;color:var(--mint);font-size:15px}
+#cameraDock #retryLive i{width:14px}
+#cameraDock #retryLive:hover{color:var(--blue)}
+.scene[data-source=live] #cameraDock.expanded{
+  position:absolute;grid-area:auto;inset:0;padding:var(--edge);align-items:center;
+  z-index:12;background:#f2f6fd
+}
+#cameraDock.expanded #lensToggle{aspect-ratio:auto;max-height:none;flex:1;cursor:zoom-out}
+#cameraDock.expanded #trackPanel{width:100%}
+#cameraDock.expanded #lensHelp{display:block;font-size:13px;line-height:1.6;text-align:center;color:#425879}
+#cameraDock.expanded #frameNote{position:absolute;top:calc(var(--edge) + 9px);box-shadow:0 1px 8px #101d3433}
+@media(max-width:1040px){
+  .scene[data-source=live]{--rail:clamp(135px,25%,194px);--edge:11px}
+}
+@media(max-width:820px){
+  .scene[data-source=live]{--rail:clamp(105px,27%,186px);--edge:9px}
+}
+@media(max-width:420px){
+  .scene[data-source=live]{--rail:clamp(89px,28%,109px);--edge:7px}
+}
+@container practice (max-width:680px){
+  .scene[data-source=live] #camOff span,.scene[data-source=live] .scene-tools .switch i{display:none}
+  .scene[data-source=live] .scene-tools button{padding:0 5px;font-size:11px}
+  .scene[data-source=live] #gripBar{gap:7px}
+  .scene[data-source=live] #gripNames{font-size:12px;gap:3px}
+  .scene[data-source=live] #gripNames i{width:10px;height:10px}
+  .scene[data-source=live] #gripNames span{margin-inline:1px}
+  .scene[data-source=live] #model .modelActions button{padding:4px 9px;min-height:31px;font-size:12px}
+  #cameraDock #retryLive i{display:none}
+  #lensToggle{border-radius:10px}
+  #frameNote{font-size:12px;padding-inline:3px}
+}
+@container practice (max-width:495px){
+  .scene[data-source=live] #handle button,.scene[data-source=live] #handle #followMode,
+  .scene[data-source=live] .scene-top button{font-size:11px;height:27px;gap:2px;padding:0 4px}
+  .scene[data-source=live] #handle .icon,.scene[data-source=live] .scene-top .square{width:25px}
+  .scene[data-source=live] #handle{gap:2px}
+  .scene[data-source=live] #gripBar{min-height:27px}
+  .scene[data-source=live] #followHz,
+  .scene[data-source=live] #selectedBlock:not([hidden])~button{display:none}
+  .scene[data-source=live] #model:has(#selectedBlock:not([hidden])) #gripBar{display:none}
+  .scene[data-source=live] #model .modelActions{gap:4px}
+  .scene[data-source=live] #model .modelActions button{font-size:11px;padding:3px 5px;gap:3px}
+  .scene[data-source=live] #model #prompt i{display:none}
+  .scene[data-source=live] #sourcePicker{padding:0}
+  .scene[data-source=live] #sourcePicker .lamp{display:none}
+  .scene[data-source=live] #camOff{min-width:24px}
+  #lensToggle i{width:16px;height:16px;padding:2px;right:3px;bottom:3px}
+  #cameraDock #trackPanel .glass{padding:2px;font-size:11px}
+  #cameraDock:not(.expanded) #trackPanel{flex-wrap:wrap}
+  #cameraDock #justTurned:not(:empty){font-size:12px;padding-left:3px}
+  #cameraDock.expanded #lensHelp{font-size:11px}
+  #frameNote{font-size:11px}
+  .scene[data-source=live] #guidebar{font-size:12px;padding:3px;gap:4px}
+  .scene[data-source=live] #guidebar span{display:none}
+  .scene[data-source=live] .scene-tools button[data-action=highlight]{font-size:0;padding:0 4px;gap:2px}
+  .scene[data-source=live] .scene-tools button[data-action=highlight] i{display:inline-flex;width:14px}
+}

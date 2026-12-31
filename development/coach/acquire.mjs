@@ -1,6 +1,7 @@
 import {names} from './cube.mjs'
 import {$,icon} from './ui.mjs'
 import {Vision,watch} from './vision/camera.mjs'
+import {Framing} from './vision/framing.mjs'
 import {FaceBurst,classifyBatch,faceReference,inspectFace,setCentre,resolvePair,reserveWarm} from './vision/face-burst.mjs'
 import {assemble,nextNeighbour} from './vision/face-order.mjs'
 import {supportedState} from './vision/face-match.mjs'
@@ -45,10 +46,12 @@ export function cameraStage({body,nav,start}){
     body.innerHTML='<div class="scanWelcome"><div class="camera-symbol">'+icon('scan')+'</div>'+
       '<h2>每 '+seconds+' 秒拍一面</h2><p>任选一面正对镜头。看见绿色对勾，再换一种待拍的中心色。<br>'+hint+'</p>'+
       steps(0)+'<p id="camError" class="warn" role="alert" hidden></p>'+
-      '<button class="primary" id="enableCam">'+icon('cam')+'开始拍摄</button>'+
+      '<div class="scanStart"><button class="light" id="setupCam">'+icon('focus')+'先调机位</button>'+
+      '<button class="primary" id="enableCam">'+icon('cam')+'开始拍摄</button></div>'+
       '<small>标准三阶 · 仅在本机识别，照片核对后释放</small></div>'
     if(msg){$('camError').hidden=false;$('camError').textContent=msg}
     $('enableCam').onclick=()=>connect(0)
+    $('setupCam').onclick=()=>connect(0,true)
   }
   function failure(msg){
     if(closed)return
@@ -65,9 +68,10 @@ export function cameraStage({body,nav,start}){
     $('enableCam').onclick=()=>connect(target)
     if($('returnReview'))$('returnReview').onclick=()=>review(target)
   }
-  async function connect(index){
+  async function connect(index,setup=false){
     target=index
-    const button=$('enableCam')
+    const button=$(setup?'setupCam':'enableCam')
+    if($('setupCam'))$(setup?'enableCam':'setupCam').disabled=true
     if(button){button.disabled=true;button.textContent='正在准备识别模型…'}
     const rev=revision
     try{
@@ -76,16 +80,75 @@ export function cameraStage({body,nav,start}){
       await vision.start()
       if(closed||revision!==rev)return
       if(button)button.textContent='等待摄像头授权…'
-      const src=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false})
+      const src=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},resizeMode:{ideal:'none'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false})
       if(closed||revision!==rev){closeTracks(src);return}
       stream=src
       stream.getVideoTracks()[0].onended=()=>failure('摄像头已断开。请重新连接。')
+      if(setup)return preview()
       await capture(index)
     }catch(err){
       if(closed||revision!==rev)return
       const explain={NotAllowedError:'没有获得摄像头权限。允许访问后重试，或选手动填色。',NotFoundError:'找不到摄像头，请检查连接。',NotReadableError:'摄像头正忙，请关闭其他使用相机的应用后重试。'}
       failure(explain[err.name]||err.message||'摄像头暂不可用。')
     }
+  }
+
+  // Use the live observer here. Only a click starts the timed, six-face scan.
+  function preview(){
+    const rev=change('setup'),alive=()=>!closed&&revision===rev
+    body.innerHTML='<div class="captureLayout"><div class="realFrame" id="setupFrame" data-tone="wait">'+
+      '<video id="setupVideo" autoplay muted playsinline></video><canvas aria-hidden="true"></canvas></div>'+
+      '<div class="setupTips"><h2>先把手放低</h2><p>前臂搭在桌上，按舒服的高度握住魔方。慢慢翻动，看看四周有没有留出空隙。</p>'+
+      '<p>拍不到下方？把笔记本屏幕上沿朝自己收一点，或把电脑往远处挪 10–20 厘米。</p>'+
+      '<strong id="setupNote" role="status">正在打开预览…</strong></div></div>'+
+      '<div class="faceControls"><small>预览不拍照，也不计步。</small><button class="light" id="cancelSetup">取消</button>'+
+      '<button class="primary" id="startShots">'+icon('cam')+'开始拍摄</button></div>'
+    const video=$('setupVideo'),frame=$('setupFrame'),note=$('setupNote'),framing=new Framing()
+    const canvas=frame.querySelector('canvas'),ctx=canvas.getContext('2d')
+    const shifts={left:'往画面右侧移',right:'往画面左侧移',top:'往下移一点',bottom:'往上移一点'}
+    const fail=()=>{if(alive())failure('预览中断，请重新连接摄像头。')}
+    $('cancelSetup').onclick=()=>{
+      if(!alive())return
+      closeTracks(stream);vision.close()
+      stream=vision=null
+      intro()
+    }
+    $('startShots').onclick=async()=>{
+      if(!alive())return
+      $('startShots').disabled=true
+      stopWatch?.();stopWatch=null
+      clearTimeout(delay)
+      try{await vision.reset()}catch{return fail()}
+      if(alive())capture(0)
+    }
+    video.srcObject=stream
+    delay=setTimeout(fail,15000)
+    video.play().then(()=>{
+      if(!alive()||$('startShots').disabled)return
+      stopWatch=watch(video,vision,data=>{
+        clearTimeout(delay)
+        const {side,box}=framing.read(data)
+        const w=video.videoWidth,h=video.videoHeight
+        if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+        ctx.clearRect(0,0,w,h)
+        const line=Math.max(2,Math.min(w,h)/160)
+        ctx.lineWidth=line
+        ctx.strokeStyle='#ffffffac'
+        ctx.setLineDash([line*3,line*2])
+        ctx.strokeRect(.1*w,.1*h,.8*w,.8*h)
+        // Keep the guide aligned with the uncropped image in portrait too.
+        if(box){
+          const [l,t,r,b]=box
+          ctx.setLineDash([])
+          ctx.strokeStyle=side?'#ffb14a':'#29efba'
+          ctx.strokeRect(l*w,t*h,(r-l)*w,(b-t)*h)
+        }
+        const tone=side?'bad':box?'ok':'wait'
+        if(frame.dataset.tone!==tone)frame.dataset.tone=tone
+        const label=shifts[side]||(box?'位置合适，可以开始拍摄':'请让镜头看到魔方的两个面')
+        if(label!==note.textContent)note.textContent=label
+      },fail,12)
+    }).catch(fail)
   }
 
   async function capture(index){

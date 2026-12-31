@@ -4,7 +4,7 @@ import {key} from '../learner.mjs'
 
 // The test driver behaves like a user holding each face until the green tick.
 // No state or camera angles are sent to the app or its worker.
-export async function loadSix(page,state,{stuck=false,cadence=0}={}){
+export async function loadSix(page,state,{stuck=false,cadence=0,setup=false}={}){
   await page.evaluate(installCamera)
   await page.evaluate(({state,stuck,cadence})=>{
     window.calls=[];window.opened=0
@@ -57,8 +57,8 @@ export async function loadSix(page,state,{stuck=false,cadence=0}={}){
     listen.observe(document.body,{childList:true,subtree:true})
   },{state,stuck,cadence})
   if(!await page.$('#enableCam'))await page.click('.tools [data-action=scan]')
-  await page.click('#enableCam')
-  await page.waitForSelector('#camVideo',{timeout:32000})
+  await page.click(setup?'#setupCam':'#enableCam')
+  await page.waitForSelector(setup?'#setupVideo':'#camVideo',{timeout:32000})
 }
 
 export async function awaitReview(page){
