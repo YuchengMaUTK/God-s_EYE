@@ -52,6 +52,7 @@ export function watchTutor(){
   const current=read()
   if(current.s!==state.s||current.method!==state.method||current.selected!==state.selected||
     current.steps.length!==state.steps.length||current.source!==state.source||
+    current.lesson?.phase!==state.lesson?.phase||current.lesson?.stage!==state.lesson?.stage||
     current.focus.join()!==state.focus.join()){
     cancel('魔方状态已变化。上个问题已取消，可以按当前状态再问。')
   }
@@ -103,7 +104,7 @@ export async function askTutor(question,{read,bubble,local,onDone}){
   req.box.append(b)
   onDone()
   const body=JSON.stringify({question,state:state.s,method:state.method,recent:state.steps.slice(-6),
-    focus:state.focus,selected:state.selected,history})
+    focus:state.focus,selected:state.selected,history,lesson:state.lesson})
   const timer=setTimeout(()=>req.abort.abort(),50000)
   const start=performance.now()
   try{
@@ -118,7 +119,7 @@ export async function askTutor(question,{read,bubble,local,onDone}){
     history=history.concat({q:question,a:result.answer.slice(0,800)}).slice(-2)
     req.box.remove()
     const action=state.selected?['placement','对照归位位置']:state.p<0?['context','查看六面']:
-      /怎么转|不会|下一步|示范|转法|怎么做/.test(question)?['hint','看动作示范']:['orient','看向重点块']
+      /怎么转|不会|下一步|示范|转法|怎么做/.test(question)?['hint',state.lesson?(state.following?'查看对应中心面':'提示一步'):'看动作示范']:['orient','看向重点块']
     const el=bubble(result.answer,action)
     el.classList.add('aiAnswer')
     // Interpret emphasis only. Model output remains text, never executable HTML.

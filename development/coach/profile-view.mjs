@@ -11,12 +11,17 @@ export function refreshName(person){
 }
 const time=ms=>prettyTime(Math.floor(ms/1000))
 function crossReview(session,latest=false){
-  if(!session?.cross)return ''
-  const report=crossReport(session.cross)
-  if(!report)return ''
+  if(!session)return ''
+  const items=tracks[session.method].map(({label},i)=>{
+    const raw=i===0?session.cross:session.reports?.[i]
+    const report=raw&&crossReport(raw,session.method,i)
+    return report?{title:label,report}:null
+  }).filter(Boolean)
+  if(!items.length)return ''
   const when=latest?'<small>'+day(new Date(session.at))+'</small>':''
-  const title=latest?'最近一次白色十字':'白色十字总结'
-  return '<div class="crossReview"><div class="barline"><h3>'+title+'</h3>'+when+'</div>'+report+'</div>'
+  if(latest)items.splice(0,items.length-1)
+  return items.map(({title,report})=>'<div class="crossReview"><div class="barline"><h3>'+
+    (latest?'最近一次'+title:title+'总结')+'</h3>'+when+'</div>'+report+'</div>').join('')
 }
 function historyItem(x){
   const when=new Date(x.at)
@@ -79,7 +84,7 @@ export function showProfile(data,handlers){
   const content='<div id="profileBanner"><b class="monogram">'+safe(initial(person.name))+'</b><div><h2>'+safe(friendly(person))+'</h2><small>'+levels[person.level]+' · 每天 '+person.goal+' 分钟</small></div><button class="text-link" id="editPerson">'+icon('compose')+'编辑资料</button></div>'+
     editor(person)+message+
     '<div class="mode profileTabs"><button class="active" id="overviewTab" aria-pressed="true">练习概览</button><button id="historyTab" aria-pressed="false">复原记录 · '+saved.length+'</button></div>'+
-    '<section id="overviewBody">'+overview(info,data.d0,saved.find(s=>s.cross))+'</section>'+
+    '<section id="overviewBody">'+overview(info,data.d0,saved.find(s=>s.cross||s.reports))+'</section>'+
     '<section id="historyBody" hidden>'+(saved.map(historyItem).join('')||empty)+'</section>'+
     '<div class="archive-foot"><small>本机保存每日统计、D0 汇总和最近 40 次复原练习。D0 用时计入每日目标。换浏览器或文件前可导出档案。相机画面和对话不会写入档案。</small><div>'+
     (handlers.restore?'<input type="file" accept=".json,application/json" hidden id="readProfile"><button class="light" id="importProfile">导入档案</button>':'')+

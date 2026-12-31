@@ -25,6 +25,7 @@
     <button id="d0Entry" data-action="basics" title="D0 · 认识转动，跟着字母拧魔方">D0<span>转动入门</span></button>
     <button class="lessonName" data-action="course" title="切换课程"><i data-i="books"></i><span id="courseLabel">层先法</span><i data-i="down"></i></button>
     <div class="rail" id="rail" aria-label="选择练习阶段"></div>
+    <button class="light" id="caseEntry" data-action="library" hidden><i data-i="books"></i>专项练习</button>
     <nav id="d0Modes" class="mode" aria-label="转动入门" hidden>
       <button id="d0Basics">认六面</button><button id="d0Challenge">闯关练习</button><button id="d0Free">自由探索</button>
     </nav>
@@ -117,6 +118,7 @@
     </div>
     <div id="crossInstruction"><b id="crossStep"></b><small id="crossCount"></small></div>
     <strong id="crossLetter" aria-live="polite"></strong>
+    <div id="stepInstruction"><b id="crossAction"></b><small id="crossFeedback" role="status"></small></div>
     <button id="crossFace" class="light" aria-controls="crossCue">哪个中心面？</button>
     <button id="crossCue" hidden title="收起本步的中心面提示"></button>
     <div id="crossHelp" hidden>
@@ -124,6 +126,7 @@
       <button class="primary" data-help="full">跟到完成</button>
     </div>
     <button id="crossCancel" data-help="" hidden>自己试</button>
+    <div id="turnProgress" hidden><i></i></div>
   </div>
   <div class="log">
     <div class="logtitle"><i data-i="motion"></i><strong>转动记录</strong><span id="moveCount">0 步</span></div>
@@ -147,25 +150,29 @@
   </div>
   <footer id="d0Buttons"></footer>
 </aside>
-<aside id="crossLesson" aria-label="白色十字练习" hidden>
-  <header><h1>白色十字</h1><button id="crossChat"><i data-i="spark"></i>问教练</button></header>
+<aside id="crossLesson" aria-label="分步教学" hidden>
+  <header><div><small id="stageNumber"></small><h1 id="stageName"></h1></div><button id="crossChat"><i data-i="spark"></i>问教练</button></header>
   <div id="crossPane">
+    <div id="lessonGuide">
+      <div id="crossPhases" aria-label="本题三个步骤"><span><b>1</b>跟练</span><i data-i="right"></i><span><b>2</b>回退</span><i data-i="right"></i><span><b>3</b>独立探索</span></div>
+      <p id="crossTip"></p>
+    </div>
     <div id="edgeTrack" aria-label="白棱进度"></div>
     <h2 id="crossTitle"></h2>
     <p id="crossGoal"></p>
     <div id="crossPair">
-      <div><div id="crossFrom" class="cube-stage"></div><b>现在</b><small id="crossAt"></small></div>
+      <div><div id="crossFrom" class="cube-stage"></div><div id="mapFrom" class="faceMap"></div><b>现在</b><small id="crossAt"></small></div>
       <i data-i="right"></i>
-      <div><div id="crossTo" class="cube-stage"></div><b>归位后</b><small id="crossDest"></small></div>
+      <div><div id="crossTo" class="cube-stage"></div><div id="mapTo" class="faceMap"></div><b>目标</b><small id="crossDest"></small></div>
     </div>
-    <div id="crossPhases"><span>跟练</span><i data-i="right"></i><span>回退</span><i data-i="right"></i><span>独立探索</span></div>
-    <p id="crossTip"></p>
-    <div id="crossFeedback" role="status"></div>
+    <div id="lessonLook"><strong>观察要点</strong><p id="lookFor"></p></div>
+    <div id="mapBar" hidden><small id="mapNote"></small><button class="text-link" id="switchMap"></button></div>
+    <div id="lessonFooter"><button id="howCoach" class="text-link"><i data-i="info"></i>怎么跟练</button><span id="crossTally"></span></div>
   </div>
-  <footer><button id="crossExit">退出分步教学</button><span id="crossTally"></span></footer>
+  <footer><button id="crossExit">退出分步教学</button><button id="practiceCases" class="text-link" data-action="library" hidden>选一道专项题<i data-i="right"></i></button></footer>
 </aside>
 <aside class="coach">
-  <button id="crossReturn" hidden><i data-i="undo"></i>返回白色十字</button>
+  <button id="crossReturn" hidden><i data-i="undo"></i>返回分步教学</button>
   <header class="coach-head"><span class="stars"><i data-i="spark"></i></span><h1>魔方教练</h1><button type="button" class="tag" id="coachMode" aria-pressed="false" aria-haspopup="dialog">本地教练</button><button class="icon" data-action="chatReset" title="新对话" aria-label="新对话"><i data-i="compose"></i></button></header>
   <button id="goal" data-action="goal"></button>
   <div class="transcript" id="messages" aria-live="polite"></div>
@@ -182,6 +189,7 @@
 </aside>
 </main>
 <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<button id="newerProgress" hidden>另一页已更新记录，本页暂停保存。点击载入最新进度</button>
 <div id="toast" role="status" hidden></div>
 <script type="application/octet-stream" id="videoData">@@VIDEO@@</script>
 <script type="application/json" id="visionData">@@VISION@@</script>

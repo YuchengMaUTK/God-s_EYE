@@ -3,16 +3,33 @@ import {$,notify} from './ui.mjs'
 import {blank,key,today,emptyDay,pack,identity,importData,readD0,addD0,practicedD0} from './learner.mjs'
 import {showProfile,refreshName} from './profile-view.mjs'
 export {unpack} from './learner.mjs'
-let profile
-try{profile=JSON.parse(localStorage.getItem(key))}catch{}
+let profile,stored
+try{stored=localStorage.getItem(key);profile=JSON.parse(stored)}catch{}
 if(!profile?.options||!Array.isArray(profile?.sessions)||!profile?.days)profile=blank()
 profile.person=identity(profile.person)
 try{profile.d0=readD0(profile.d0)}catch{profile.d0=readD0()}
 refreshName(profile.person)
 let error=false
 export const settings=profile.options
+// Opening the desktop shortcut twice creates two tabs on the same origin.
+// A previous tab's timer and pagehide handler must not restore stale progress.
+const changed=$('newerProgress')
+changed.onclick=()=>{location.hash='scan';location.reload()}
+window.addEventListener('storage',e=>{
+  if((e.key===key||e.key===null)&&e.storageArea===localStorage)
+    changed.hidden=localStorage.getItem(key)===stored
+})
 export function save(){
-  try{localStorage.setItem(key,JSON.stringify(profile));return true}
+  try{
+    const current=localStorage.getItem(key)
+    if(current!==stored){
+      changed.hidden=false
+      return false
+    }
+    const next=JSON.stringify(profile)
+    if(next!==stored){localStorage.setItem(key,next);stored=next}
+    return true
+  }
   catch{if(!error)notify('浏览器无法写入本地存储，记录仅在本页有效。');error=true}
 }
 let current=null,stamp=0,draft

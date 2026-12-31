@@ -83,8 +83,9 @@ export function describeProfile(profile,date=new Date()){
   if(pending){
     const state=play(pending.start,unpack(pending.seq))
     const phase={guide:'跟练',rewind:'回退',explore:'独立探索'}[pending.crossDraft?.phase]
-    const stage=phase?0:stageOf(state,pending.method)
-    next={state,stage,label:phase?'白色十字 · '+phase:tracks[pending.method][stage]?.label||'六面已复原'}
+    const stage=phase?(pending.crossDraft.stage??0):stageOf(state,pending.method)
+    const name=tracks[pending.method][stage]?.label||'六面已复原'
+    next={state,stage,label:pending.preparing?'打乱准备中':phase?name+' · '+phase:name}
   }
   return {stat,person,total,daysActive,streak,week,stages,pending,next}
 }
@@ -113,8 +114,8 @@ export function readD0(source){
   }
   return {...fields(source,['completed','warmups','explored','time']),byMove}
 }
-// Each session may have one completed white cross. Keep counters only; the
-// session already encodes the moves and a new copy of that log isn't needed.
+// Reports store counters only. The session already encodes the moves.
+// Use the original cross field for stage 0 to keep older profiles readable.
 export function readCross(source){
   need(object(source)&&object(source.mistakes))
   const keys=['time','initial','tasks','independent','hints','faces','exploreTime','exploreMoves','broken','loops','attempts']
@@ -133,6 +134,17 @@ export function readCross(source){
     }
   }
   return {...row,mistakes}
+}
+function readReports(data,method){
+  need(object(data))
+  const out={}
+  for(const [k,v] of Object.entries(data)){
+    need(/^[1-6]$/.test(k)&&tracks[method][k])
+    const row=readCross(v)
+    if(+k>=(method?2:3))need(row.tasks===1&&row.initial===0)
+    out[k]=row
+  }
+  return out
 }
 // An import is only offered on an empty browser profile. Parse a copy and
 // validate every session before committing anything to localStorage.
@@ -156,6 +168,9 @@ export function importData(data){
     for(const a of inferred)need(Array.isArray(a)&&a.length===2&&num(a[0])>=1&&num(a[1])>=a[0]&&a[1]<=s.moves.length)
     return {...fields(s,['at','time','assists','hints','p']),label:s.label,start:s.start,method:s.method,
       ...(s.cross!==undefined?{cross:readCross(s.cross)}:{}),
+      ...(s.guided===true?{guided:true}:{}),
+      ...(s.preparing===true&&s.guided===true&&s.start===home&&!s.done?{preparing:true}:{}),
+      ...(s.reports!==undefined?{reports:readReports(s.reports,s.method)}:{}),
       ...(inferred.length?{inferred:inferred.map(a=>a.slice())}:{}),
       done:!!s.done,closed:!!s.closed,seq:pack(s.moves),
       spent:fields(s.spent,keys),byStep:fields(s.byStep,keys),byHelp:fields(s.byHelp,keys)}

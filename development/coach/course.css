@@ -1,0 +1,57 @@
+.in-d0 #caseEntry{display:none}
+#scanRoute{display:flex;align-items:center;gap:9px;margin-left:auto;font-size:13px;color:var(--muted)}
+#newerProgress{position:fixed;z-index:1000;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;min-height:40px;padding:8px 16px;color:#74370b;background:#fff3d3;border:1px solid #e7a74c;border-radius:10px;box-shadow:0 3px 15px #16345318;font-size:14px}
+#scanCourse{color:var(--blue);font-weight:600;background:var(--pale);border:0}
+#screenPractice{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:center;margin-top:10px}
+#screenPractice button{font-size:13px;min-height:32px}
+.scanDialog:not(:has(#scanBody[data-step=intro])) #screenPractice,
+.scanDialog:has(.scanModes[hidden]) #scanRoute{display:none}
+#caseEntry{padding:6px 10px;min-height:32px;color:var(--blue);font-size:13px}
+#caseEntry i{width:15px}
+.practiceBank{border-radius:11px;min-height:46px;background:var(--pale);color:var(--blue);gap:9px;margin:12px 0;width:100%}
+.practiceBank i:last-child{width:14px}
+.library{width:min(740px,94vw)}
+#caseTabs{width:fit-content;margin:0 auto}
+#caseTabs button{padding:8px 15px}
+#caseGuide{margin:15px 0 0}
+#casePreview{display:flex;gap:16px;align-items:center;position:sticky;top:68px;background:white;z-index:2;border-bottom:1px solid var(--line);padding:14px 0}
+#casePreview>svg{width:82px;height:77px;flex:none}
+#casePreview>div{flex:1}
+#casePreview small{display:block;margin-top:6px}
+#caseList h3{margin:18px 0 9px}
+#caseList>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#caseList button{display:flex;flex-direction:column;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:9px 0;gap:7px;font-size:13px}
+#caseList button[aria-pressed=true],#caseList button:hover{background:var(--pale);border-color:#82a4ff;color:var(--blue)}
+#caseList button svg{width:83%;height:63px}
+.nextPreview,.lessonIntro,.lessonNote{background:#f1f6ff;padding:14px 16px;border-radius:12px}
+.lessonIntro h3{margin:0 0 7px}
+.howSteps{list-style:none;display:grid;gap:17px;padding:4px 0;margin:19px 0}
+.howSteps li{display:flex;align-items:flex-start;gap:12px}
+.howSteps li>b{border-radius:50%;background:var(--soft);color:var(--muted);width:27px;height:27px;flex:none;display:grid;place-items:center;font-family:var(--number)}
+.howSteps li[aria-current]>b{background:var(--btn);color:white}
+.howSteps li[aria-current] strong{color:var(--blue)}
+.howSteps p{margin-top:4px}
+.lessonNote{background:#f6f8fc;font-size:14px}
+.lessonNote p{font-size:13px;margin-top:5px}
+.nextPreview{display:flex;align-items:center;gap:13px;margin-top:20px}
+.nextPreview p,.courseResult{font-size:13px;margin-top:5px}
+.nextPreview svg{width:55px;flex:none}
+.reviewSequence{font-size:14px;margin:14px 0}
+.reviewSequence summary{cursor:pointer;color:var(--blue)}
+.reviewSequence p{margin-top:7px}
+@media(max-width:1150px){#caseEntry{display:none}}
+@media(max-width:560px){
+  #scanRoute span{display:none}
+  #scanCourse{font-size:12px;padding:0 4px}
+  #screenPractice{gap:4px 12px;margin-top:3px}
+  .library .dialog-body{padding:14px}
+  #caseTabs button{padding:7px 9px;white-space:nowrap;font-size:12px}
+  #casePreview{gap:10px;top:62px}
+  #casePreview>svg{width:58px;height:60px}
+  #casePreview strong{font-size:13px}
+  #casePreview small{font-size:11px}
+  #casePreview button{padding:6px 9px;font-size:13px}
+  #casePreview button i{display:none}
+  #caseList>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #caseList button svg{height:54px}
+}

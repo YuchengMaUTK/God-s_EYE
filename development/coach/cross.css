@@ -4,109 +4,161 @@
 .in-cross .log{height:clamp(50px,7.6vh,70px)}
 .in-cross .log .light{font-size:13px;min-height:32px;padding:5px 10px}
 #crossLesson{border-left:1px solid var(--line);min-height:0;overflow:auto;display:flex;flex-direction:column;padding:0 clamp(18px,1.65vw,30px)}
-#crossLesson header,#crossLesson footer,#crossPhases,#crossDock,#crossOffer,#crossHelp{display:flex;align-items:center}
-#crossLesson header,#crossLesson footer{justify-content:space-between;flex:none}
-#crossLesson header{height:clamp(64px,9.1vh,88px);border-bottom:1px solid var(--line)}
+#crossLesson header,#crossLesson header>div,#crossLesson footer,#lessonFooter,#crossPhases,#crossDock,#crossOffer,#crossHelp{display:flex;align-items:center}
+#crossLesson header,#crossLesson footer,#lessonFooter{justify-content:space-between;flex:none}
+#crossLesson header{height:clamp(62px,9.1vh,88px);border-bottom:1px solid var(--line)}
+#crossLesson header>div{gap:10px}
+#stageName{font-size:clamp(16px,1.4vw,21px)}
+#stageNumber{font-size:12px;white-space:nowrap;color:var(--blue);background:var(--pale);border-radius:7px;padding:3px 7px;font-weight:600}
 #crossChat,#crossReturn,#crossCancel{color:var(--blue);font-size:13px;min-height:32px}
 #crossReturn{margin-top:10px;align-self:flex-start}
 #crossChat i{width:16px}
-#crossLesson footer{border-top:1px solid var(--line);height:56px;color:var(--muted);font-size:13px}
+#crossLesson footer{border-top:1px solid var(--line);height:51px;color:var(--muted);font-size:13px}
 #crossExit:hover{color:var(--blue)}
+#lessonFooter{font-size:13px}
+#howCoach,#practiceCases{font-size:13px;min-height:32px}
 #crossTally{font-weight:600;color:var(--mint)}
-#crossPane{flex:auto;padding:clamp(14px,2.5vh,32px) 0 8px}
+#crossPane{flex:auto;padding:clamp(14px,2.6vh,30px) 0 7px}
+#lessonGuide{border-radius:14px;background:linear-gradient(115deg,#edf3ff,#f5f8ff);padding:14px;margin-bottom:clamp(16px,2.8vh,30px)}
+#crossPhases{gap:3px;justify-content:space-between}
+#crossPhases span{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#647492;white-space:nowrap}
+#crossPhases b{display:inline-grid;place-items:center;font-family:var(--number);height:23px;width:23px;border-radius:50%;background:#dce6f9}
+#crossPhases i{color:#9eacc2;width:12px}
+#crossPhases [aria-current]{color:var(--blue);font-weight:700}
+#crossPhases [aria-current] b{color:#fff;background:var(--btn);box-shadow:0 2px 7px #2255da2b}
+#crossPhases .complete{color:var(--mint)}
+#crossPhases .complete b{background:#d4f2eb}
+#crossTip,#crossGoal{color:#475d7d;font-size:14px;line-height:1.7}
+#crossTip{margin-top:11px;color:#2c466f}
 #edgeTrack{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px}
-#edgeTrack span{display:flex;gap:5px;align-items:center;justify-content:center;border-radius:8px;padding:7px 0;background:var(--soft);color:var(--muted);border:1px solid transparent}
+#edgeTrack span{display:flex;gap:4px;align-items:center;justify-content:center;border-radius:8px;padding:7px 0;background:var(--soft);color:var(--muted);border:1px solid transparent}
 #edgeTrack .current{background:var(--pale);color:var(--blue);border-color:#aec5ff;font-weight:600}
 #edgeTrack .done{color:var(--mint);background:#eaf8f4}
 #edgeTrack .done i[data-i]{width:14px;height:14px}
+#edgeTrack.grouped{display:flex;align-items:center;gap:4px;min-height:28px}
+#edgeTrack.grouped b{height:6px;border-radius:5px;background:#e6ecf5;flex:1}
+#edgeTrack.grouped b.ok{background:#11ab88}
+#edgeTrack.grouped small{margin-right:6px}
+#edgeTrack.grouped strong{color:var(--mint);margin-left:5px}
 .crossDot{background:var(--dot);border:1px solid #1227461a;width:10px;height:10px;border-radius:50%;flex:none}
-#crossTitle{font-size:clamp(20px,1.6vw,25px);margin:clamp(14px,2.9vh,30px) 0 7px}
-#crossGoal,#crossTip{color:#475d7d;font-size:14px;line-height:1.7}
-#crossPair{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);background:linear-gradient(#f3f7fd,#f8faff);border-radius:15px;text-align:center;margin:clamp(12px,2.2vh,26px) 0 clamp(15px,3.2vh,36px);padding:5px 4px 12px}
+#crossTitle{font-size:clamp(19px,1.58vw,25px);margin:clamp(10px,2.1vh,23px) 0 7px}
+#crossPair{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);background:linear-gradient(#f3f7fd,#f8faff);border-radius:15px;text-align:center;margin:clamp(12px,2.2vh,26px) 0 10px;padding:5px 4px 12px}
 #crossPair>i{align-self:center;color:#7992c4;transform:translateY(-18px)}
 #crossPair .cube-stage{height:clamp(106px,min(18vh,11vw),200px)}
 #crossPair .cube-stage canvas{position:absolute;inset:0}
 #crossPair b{font-size:13px}
 #crossPair small{display:block;margin-top:2px}
-#crossPhases{gap:3px;justify-content:space-between;border-top:1px solid var(--line);padding:clamp(12px,2.5vh,27px) 0 12px}
-#crossPhases span{padding:6px 10px;border-radius:8px;font-size:13px;color:#627490;white-space:nowrap}
-#crossPhases i{color:#9eacc2;width:13px}
-#crossPhases [aria-current]{color:var(--blue);background:var(--pale);font-weight:600}
-#crossFeedback{font-size:13px;line-height:1.6;color:var(--mint);margin-top:9px;font-weight:500}
-#crossFeedback:empty{display:none}
+#crossPair>div{position:relative}
+.faceMap{display:none}
+#crossPair.map .cube-stage{visibility:hidden}
+#crossPair.map .faceMap{position:absolute;inset:0 0 44px;display:grid;place-items:center;padding:7px}
+.faceMap svg{height:100%;width:100%;position:absolute;inset:0;padding:5px}
+#mapBar{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+#switchMap{font-size:13px;min-height:32px}
+#lessonLook{margin:10px 0 6px;font-size:13px;line-height:1.5}
+#lookFor{font-size:13px;line-height:1.6;color:#506480;margin:4px 0 0}
+@media(max-height:699px),(max-width:820px){#lessonLook{display:none}}
+#crossDock{--cue:var(--btn);position:relative;z-index:4;gap:clamp(14px,1.7vw,28px);margin-top:12px;border-radius:15px;flex:none;min-height:84px;background:#eef4ff;justify-content:center;padding:10px 17px;border:1px solid #d8e5ff}
+#crossDock[data-phase=rewind]{--cue:#6044bd;background:#f2efff;border-color:#e0d8fc}
+#crossDock[data-phase=explore]{--cue:#087e67;background:#ebfaf6;border-color:#c5eae0}
+#crossDock[data-phase=correct]{--cue:#a24b12;background:#fff5e9;border-color:#f6dcc0}
+#crossInstruction,#stepInstruction{display:grid;gap:3px}
+#crossStep{font-size:16px;color:var(--cue)}
+#crossCount{white-space:nowrap}
+#crossLetter{color:white;background:var(--cue);border-radius:12px;display:grid;place-items:center;font:700 42px/1 var(--number);width:88px;height:59px;text-align:center;box-shadow:0 3px 7px #19398114;flex:none}
+#crossAction{font-size:15px}
+#crossFeedback{font-size:12px;line-height:1.5;color:#486180}
 #crossFeedback[data-kind=warn]{color:#a24b12}
-#crossDock{position:relative;z-index:4;gap:clamp(12px,1.9vw,32px);margin-top:12px;border-radius:14px;flex:none;min-height:76px;background:#ecf2ff;justify-content:center;padding:9px 14px;border:1px solid #d8e5ff}
-#crossInstruction{display:grid;gap:1px}
-#crossStep{font-size:15px;color:#30466c}
-#crossLetter{color:var(--blue);font:700 42px/1.2 var(--number);min-width:88px;text-align:center}
-#crossCue,#crossFace{font-size:13px;font-weight:500;color:var(--blue);background:white;border:1px solid #ccdafa;border-radius:10px;padding:8px 12px;min-height:37px;min-width:112px}
+#crossCue,#crossFace{font-size:13px;font-weight:500;color:var(--cue);background:white;border:1px solid #ccdafa;border-radius:10px;padding:8px 12px;min-height:37px;min-width:112px}
 #crossCue{color:var(--ink)}
 #crossCue .crossDot{width:14px;height:14px}
 #crossFace:hover,#crossCue:hover{border-color:#749bf9}
+#crossHelp{gap:9px}
+#crossCancel{text-decoration:underline;text-underline-offset:4px}
+#turnProgress{position:absolute;bottom:0;left:16px;right:16px;height:3px;overflow:hidden;border-radius:3px;background:#18306b10}
+#turnProgress i{background:var(--cue);display:block;height:100%;border-radius:inherit}
 #crossOffer{position:absolute;inset:0;justify-content:center;gap:9px;padding:5px 10px;background:white;border-radius:14px;box-shadow:0 6px 24px #1835681a;border:1px solid #a9c0f5;z-index:1}
 #crossDock:has(#crossOffer:not([hidden]))>:not(#crossOffer){visibility:hidden}
 #crossOffer strong{margin:0 6px}
-#crossHelp{gap:9px}
-#crossCancel{text-decoration:underline;text-underline-offset:4px}
-.crossSummary .crossReport{margin-top:22px}
+.crossSummary .crossReport{margin-top:18px}
+@media(max-width:1080px){
+  #crossLesson{padding-inline:15px}
+  #crossDock{gap:12px;padding-inline:10px}
+  #crossDock button:not(.icon){font-size:12px;min-width:unset;padding:7px 9px}
+  #crossLetter{width:65px;height:53px;font-size:36px}
+  #crossAction{font-size:14px}
+  #stepInstruction{min-width:0}
+}
 @media(max-width:1000px){
   .in-cross .scene[data-source=manual] .float{bottom:118px}
-  #crossLesson{padding:0 13px}
-  #crossDock{gap:10px}
-  #crossDock button:not(.icon){font-size:12px;min-width:unset;padding:7px 9px}
-  #crossLetter{min-width:65px;font-size:34px}
 }
 @media(max-height:750px) and (min-width:821px){
   #crossLesson header{height:55px}
   #crossPane{padding-top:12px}
   #crossTitle{margin-top:12px;font-size:19px}
-  #crossPair{margin:12px 0;padding:3px 3px 8px}
-  #crossPair .cube-stage{height:clamp(94px,17vh,130px)}
-  #crossPhases{padding:10px 0 7px}
+  #crossPair{margin:12px 0 7px;padding:3px 3px 8px}
+  #crossPair .cube-stage{height:clamp(88px,16vh,126px)}
+  #lessonGuide{padding:10px 12px;margin-bottom:14px}
+  #crossTip{margin-top:7px}
   #crossLesson footer{height:40px}
   #crossGoal,#crossTip{font-size:13px}
-  #crossDock{min-height:62px;padding:5px 10px;margin-top:9px}
+  #crossDock{min-height:66px;padding-block:7px;margin-top:9px}
+  #crossLetter{height:50px;width:74px;font-size:36px}
 }
 @media(max-width:820px){
   #crossLesson{border-top:1px solid var(--line);border-left:0}
-  .in-cross .bench{height:clamp(422px,57dvh,600px)}
+  .in-cross .bench{height:clamp(435px,57dvh,600px)}
   .in-cross .scene[data-source=manual] .float{inset:36px 5px 96px}
   .in-cross .scene[data-source=manual] .pad{grid-template-columns:repeat(3,minmax(0,1fr));padding:6px;gap:5px}
   .in-cross .log{height:46px;gap:6px}
-  #crossDock{min-height:56px;padding:5px 7px;margin-top:7px}
+  #crossDock{min-height:62px;padding:7px;gap:10px;margin-top:7px}
   #crossStep{font-size:13px}
   #crossLesson header{height:42px;border:0}
   #crossLesson header h1{font-size:15px}
   #crossPane{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;padding:0 0 7px}
+  #lessonGuide{grid-column:1/-1;margin:0 0 9px;padding:9px 12px}
+  #crossPhases{justify-content:center;gap:13px}
+  #crossTip{margin:6px 0 0}
   #crossTitle{font-size:17px;margin:9px 0 2px}
   #crossGoal,#crossTip{font-size:13px;line-height:1.58}
-  #crossPair{margin:0;grid-column:2;grid-row:1/4;align-self:center;padding:0 0 6px;grid-template-columns:1fr 10px 1fr}
+  #crossPair{margin:0;grid-column:2;grid-row:2/5;align-self:center;padding:0 0 6px;grid-template-columns:1fr 10px 1fr}
   #crossPair .cube-stage{height:clamp(80px,16vw,123px)}
   #crossPair small{font-size:11px}
   #crossPair>i{width:11px}
-  #crossPhases,#crossTip,#crossFeedback{grid-column:1/-1}
-  #crossPhases{padding:7px 0 5px;margin-top:7px;justify-content:center;gap:10px}
+  #lessonFooter{grid-column:1/-1;margin-top:4px}
+  #mapBar{grid-column:1/-1;margin:0}
   #crossLesson footer{height:42px}
   .cross-chat .coach{display:flex;flex-direction:column}
   .cross-chat .coach .transcript{flex:0 1 auto}
-  .cross-chat .coach #goal{align-self:stretch}
   #crossReturn{margin:2px}
   #crossOffer{padding:4px;gap:4px;font-size:13px}
   #crossOffer strong{margin:0 4px}
   #crossOffer .icon{width:24px}
+  #crossLetter{height:46px;width:62px;font-size:32px}
 }
-@media(max-width:560px){
-  #crossPane{grid-template-columns:1fr 1.25fr;column-gap:5px}
+@media(max-width:570px){
+  #crossPane{grid-template-columns:1fr 1.25fr;column-gap:6px}
   #edgeTrack{grid-column:1/-1;gap:4px}
   #edgeTrack span{padding:4px 0}
-  #crossPair{grid-row:2/4;margin:6px 0 0}
-  #crossPair small{font-size:10px}
-  #crossPair .cube-stage{height:clamp(74px,21vw,115px)}
-  #crossPhases span{padding:4px 9px}
+  #crossPair{grid-row:3/5;margin:6px 0 0}
+  #crossPair small{font-size:10px;padding-inline:2px}
+  #crossPair .cube-stage{height:clamp(68px,21vw,115px)}
   #crossTitle{font-size:15px}
-  #crossFeedback{margin-top:4px}
-  #crossLetter{min-width:40px;font-size:29px}
-  #crossDock{gap:8px}
+  #crossDock{flex-wrap:wrap;gap:3px 10px}
+  #stepInstruction{order:1;width:100%;text-align:center;display:flex;justify-content:center}
+  #crossAction,#crossFeedback{font-size:11px}
+  #crossLetter{height:37px;font-size:28px;width:56px;border-radius:8px}
+  #crossInstruction{gap:0}
   #crossDock #crossCancel{padding-inline:0}
   #crossReturn{grid-row:auto}
+  #crossHelp{gap:4px}
+  #crossOffer strong{font-size:12px}
+  #crossDock #crossOffer button{padding-inline:6px}
+}
+@media(max-width:370px){
+  #crossDock{gap:3px 6px}
+  #crossInstruction small{font-size:11px}
+  #crossDock button:not(.icon){font-size:11px;padding-inline:6px}
+  #crossAction{display:none}
+  #crossPhases{gap:8px}
 }

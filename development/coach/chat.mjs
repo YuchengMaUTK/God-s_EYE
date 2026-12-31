@@ -17,7 +17,7 @@ function bubble(message,action,user=false){
   return node
 }
 function answer(text){
-  const {s,p,method,focus,steps,following,source,selected}=read()
+  const {s,p,method,focus,steps,following,source,selected,lesson}=read()
   const panel=tracks[method][p],piece=focus[0]
   if(selected&&/这(一)?[个块格条]|选中|刚点|这是什么/.test(text)){
     const what=colors(selected)+['','中心块','棱块','角块'][selected.length]
@@ -55,7 +55,11 @@ function answer(text){
   }else if(/当前|现在|状态|进度|剩|情况|哪一关|阶段|几块/.test(ask)&&!/下一步|怎么做|怎么转/.test(ask)){
     bubble(stage+'还差 '+left+' '+(method&&p===1?'组':'个')+'。\n\n'+panel.goal,ctxBtn)
   }else if(/下一步|不知道|不会|怎么拧|怎么转|怎么做|教我|示范|演示|求解|复原|怎么拼|难/.test(ask)){
-    bubble((following?'你可以继续按下方的跟练步骤操作。':'可以先从'+part+'入手。')+'\n\n'+panel.goal+' 如果想看具体转法，点下面的示范。',hintBtn)
+    if(lesson){
+      const action=lesson.phase==='rewind'?'按下方字母退回起点，接着自己做一遍。':lesson.phase==='explore'?
+        '现在轮到你自己试。达到目标后，前面拼好的部分也要保住。':'按下方字母每次拧一步，这组动作结束后再检查目标。'
+      bubble(action+'\n\n'+panel.goal,['hint',following?'查看对应中心面':'提示一步'])
+    }else bubble((following?'你可以继续按下方的跟练步骤操作。':'可以先从'+part+'入手。')+'\n\n'+panel.goal+' 如果想看具体转法，点下面的示范。',hintBtn)
   }else if(/你好|嗨|hello|hi|你是|做什么/i.test(ask)){
     bubble('你好！我们现在可以一起看你的魔方。你可以问我该看哪块、怎么区分棱块和角块，或者这一步的目标。',focusBtn)
   }else{

@@ -7,6 +7,16 @@ import {coachServer} from '../server.mjs'
 
 const draft={state:turn(home,'F'),method:0,selected:'UF',recent:['F'],focus:['UF'],question:'白绿棱块在哪里？',history:[]}
 const key='in-memory-test-fixture'
+test('Prompt keeps the active lesson when the inverse temporarily starts from a solved cube',()=>{
+  const lesson={stage:3,phase:'rewind'}
+  const r=makeInput({...draft,method:1,state:home,lesson})
+  const data=JSON.parse(r.input.at(-2).content.split('\n')[1])
+  assert.equal(data.阶段,'PLL 顶层排列')
+  assert.equal(data.当前环节,'回退')
+  for(const bad of [null,{stage:4,phase:'guide'},{stage:0,phase:'raw prompt'}]){
+    assert.throws(()=>makeInput({...draft,method:1,lesson:bad}))
+  }
+})
 const payload={status:'completed',output:[
   {type:'reasoning',content:[{type:'output_text',text:'hidden'}]},
   {type:'message',role:'assistant',phase:'commentary',content:[{type:'output_text',text:'hold'}]},

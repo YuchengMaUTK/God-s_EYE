@@ -116,8 +116,12 @@ await run('dist/GodsEye-Coach.html',async page=>{
   assert(await on('.crossReview .crossReport'))
   await snap('profile')
   await click('#quit')
-  assert(!await on('#crossLesson'))
-  assert(await on('#prompt'))
+  assert(await on('#crossLesson'))
+  assert.equal((await step()).stage,'1')
+  assert.equal((await step()).phase,'guide')
+  assert.equal(await text('#stageName'),'底层角块')
+  assert.equal((await read()).crossDraft.stage,1)
+  assert(!await on('#prompt'))
   console.log('PASS guide / optional centre / wrong turn / resume / rewind / timed reminder / independent / stage summary / profile',r.cross)
 
   // With only one edge left, even six solved faces on the first pass

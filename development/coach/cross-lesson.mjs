@@ -1,7 +1,7 @@
-import {turn,play,back,inverse,checkState} from './cube.mjs'
-import {crossIds,crossNext,crossPath,crossReady} from './cross-plan.mjs'
+import {turn,play,back,inverse,checkState,stageOf,tracks} from './cube.mjs'
+import {completed,courseTask,grouped,hintPath,requirements} from './course-plan.mjs'
+import {readCross} from './learner.mjs'
 
-const aligned=s=>crossIds.filter(id=>crossReady(s,id))
 const valid=m=>typeof m==='string'&&/^[URFDLB]['2]?$/.test(m)
 const untilOffer=60000,offerLength=5000
 const stats=initial=>({time:0,initial,tasks:0,independent:0,hints:0,faces:0,exploreTime:0,
@@ -19,15 +19,21 @@ function prepend(list,m){
 }
 const isHalf=(expected,m)=>expected?.endsWith('2')&&m[0]===expected[0]&&m!==expected
 
-export class CrossLesson{
-  constructor(state){
+export class StageLesson{
+  constructor(state,method=0,stage=0){
     this.state=state
-    this.stats=stats(aligned(state).length)
+    this.method=method
+    this.stage=stage
+    this.stats=stats(grouped(method,stage)?0:completed(state,method,stage).length)
     this.openTask()
   }
+  static current(state,method){
+    const stage=stageOf(state,method)
+    return stage<0?null:new StageLesson(state,method,stage)
+  }
   openTask(){
-    const part=crossNext(this.state)
-    this.task=part&&{...part,start:this.state}
+    const part=courseTask(this.state,this.method,this.stage)
+    this.task=part
     this.phase=part?'guide':'done'
     this.assist=''
     this.helped=false
@@ -38,9 +44,9 @@ export class CrossLesson{
     this.recent=[]
     this.nextOffer=untilOffer
     this.route=part?.path||[]
+    this.remaining=null
   }
   get expected(){return this.extra[0]||this.half||this.route[this.index]||''}
-  get required(){return [...this.task.keep,this.task.target]}
   get offer(){return this.phase==='explore'&&!this.assist&&this.nextOffer<=0}
   advance(ms){
     if(this.phase==='done'||!Number.isFinite(ms)||ms<=0)return
@@ -67,7 +73,7 @@ export class CrossLesson{
     this.half=''
     this.reveal=false
     this.index=0
-    const path=kind?crossPath(this.state,this.required):[]
+    const path=kind?(this.remaining??=hintPath(this.state,this.task)):[]
     this.route=kind==='one'?path.slice(0,1):path
     if(kind){
       this.stats.hints++
@@ -116,6 +122,7 @@ export class CrossLesson{
         if(this.state!==this.task.start)throw Error('还没有退回本题的初始状态')
         this.phase='explore'
         this.route=[]
+        this.remaining=this.task.path.slice()
         this.recent=[this.state]
         return 'explore'
       }
@@ -139,18 +146,29 @@ export class CrossLesson{
   }
   explore(before,moves,ambiguous){
     const s=this.state,r=this.stats
+    const {reached,intact,pass}=requirements(s,this.task)
+    const protect=!intact&&(!this.stage||reached)
     if(!ambiguous){
       r.exploreMoves++
-      if(this.task.keep.some(id=>crossReady(before,id)&&!crossReady(s,id)))r.broken++
+      if(protect&&requirements(before,this.task).intact)r.broken++
       if(this.recent.includes(s))r.loops++
     }
     this.recent.push(s)
     if(this.recent.length>12)this.recent.shift()
-    if(this.required.every(id=>crossReady(s,id))){
+    if(pass){
       r.tasks++
       if(!this.helped)r.independent++
       this.openTask()
       return this.phase==='done'?'done':'next'
+    }
+    // A one-step hint must not replan from scratch mid-algorithm. Doing so
+    // can suggest undoing the very move just given to the learner.
+    if(this.remaining){
+      for(const m of moves){
+        if(this.remaining[0]===m)this.remaining=this.remaining.slice(1)
+        else if(isHalf(this.remaining[0],m))this.remaining=[m,...this.remaining.slice(1)]
+        else{this.remaining=null;break}
+      }
     }
     if(this.assist){
       if(!ambiguous&&isHalf(this.expected,moves[0])){
@@ -164,33 +182,39 @@ export class CrossLesson{
       }
       // Replan from the actual cube instead of demanding an inverse of
       // a perfectly valid alternative the learner chose.
-      if(!ambiguous&&moves[0]===this.route[this.index])this.index++
+      if(!ambiguous&&this.remaining&&moves[0]===this.route[this.index])this.index++
       else{
-        this.route=crossPath(s,this.required)
+        this.route=this.remaining??=hintPath(s,this.task)
         this.index=0
       }
     }
-    if(this.task.keep.some(id=>!crossReady(s,id)))return 'protect'
+    if(protect)return 'protect'
     return ambiguous?'aligned':'trying'
   }
   // Persist a compact snapshot with the pending local session. No video,
   // history of states, or per-frame model output is copied into it.
   snapshot(){
     if(!this.task)return
-    return {start:this.task.start,phase:this.phase,index:this.index,extra:this.extra.slice(),
+    return {start:this.task.start,method:this.method,stage:this.stage,phase:this.phase,index:this.index,extra:this.extra.slice(),
+      ...(this.remaining&&this.stage>0?{remaining:this.remaining.slice()}:{}),
       half:this.half,stats:this.stats,helped:this.helped,nextOffer:this.nextOffer}
   }
-  static resume(state,draft){
-    if(!draft||typeof draft.start!=='string'||checkState(draft.start))return null
-    const c=new CrossLesson(draft.start)
+  static resume(state,draft,method=draft?.method??0){
+    if(!draft||typeof draft.start!=='string'||checkState(draft.start)||typeof state!=='string'||checkState(state))return null
+    const stage=draft.stage??0
+    if((draft.method??0)!==method||![0,1].includes(method)||!Number.isInteger(stage)||!tracks[method][stage])return null
+    const c=new StageLesson(draft.start,method,stage)
     if(!c.task||!['guide','rewind','explore'].includes(draft.phase))return null
     const {stats:r,phase,extra,index,half}=draft
-    if(!r||!Object.keys(c.stats).every(k=>k==='mistakes'||Number.isSafeInteger(r[k])&&r[k]>=0))return null
-    if(!r.mistakes||Object.entries(r.mistakes).some(([m,row])=>!valid(m)||!row||
-        Object.entries(row).some(([n,v])=>!valid(n)||!Number.isSafeInteger(v)||v<1)))return null
-    c.phase=phase;c.state=state;c.stats=r;c.helped=!!draft.helped
+    try{c.stats=readCross(r)}catch{return null}
+    c.phase=phase;c.state=state;c.helped=!!draft.helped
     if(phase==='explore'){
-      if(c.required.every(id=>crossReady(state,id)))return null
+      if(requirements(state,c.task).pass)return null
+      if(draft.remaining){
+        const tail=draft.remaining
+        if(!Array.isArray(tail)||tail.length>512||!tail.every(valid)||!requirements(play(state,tail),c.task).pass)return null
+        c.remaining=tail.slice()
+      }
       c.route=[];c.recent=[state]
       if(Number.isInteger(draft.nextOffer)&&draft.nextOffer>0&&draft.nextOffer<=untilOffer)c.nextOffer=draft.nextOffer
     }else{
@@ -206,3 +230,5 @@ export class CrossLesson{
     return c
   }
 }
+// Keep the original one-stage entry for existing white-cross exercises.
+export {StageLesson as CrossLesson}

@@ -1,16 +1,18 @@
 import clip from 'coach-demo'
 import {FACES,home,turn,play,levels,cn,names,palette,fmt,colors,tracks,courseNames,targetFaces,stageOf,progress,plan,stageSample,checkState,inverse,locate,guideStep} from './cube.mjs'
 import {$,renderer,dialog,close,fillIcons,icon,ic,notify,tiny,format,centerView,net,safe,pickBlock} from './ui.mjs'
-import {settings,save,logHint,logMove,archive,duration,record,newSession,detach,unpack,tick} from './profile.mjs'
+import {settings,save,logHint,logMove,archive,duration,record,newSession,detach,unpack,tick,pending} from './profile.mjs'
 import {setupChat,clearChat,suggest,dictate} from './chat.mjs'
 import {watchTutor,forgetTutor,usingAI} from './assistant.mjs'
 import {demo,inspect,placement} from './show.mjs'
 import {scan} from './scan.mjs'
 import {livePractice} from './live.mjs'
 import {startD0} from './d0.mjs'
-import {CrossLesson} from './cross-lesson.mjs'
+import {StageLesson} from './cross-lesson.mjs'
 import {crossView,crossHighlight} from './cross-view.mjs'
 import {crossReport} from './cross-report.mjs'
+import {notes} from './course-content.mjs'
+import {library,lastFormula} from './course-view.mjs'
 import {setupFollow} from './follow.mjs'
 const $all=(s,root=document)=>Array.from(root.querySelectorAll(s))
 const film=$('film'),workspace=$('scene'),model=$('model'),scrub=$('timeline')
@@ -26,12 +28,14 @@ let method=settings.method===1?1:0,source='sample',s=clip.start,steps=[],focus=[
 let playhead=0,stepIndex=0,raf,anim,locked=false,follow,manualStart=s,undo=[],redo=[],actual=null,updating=false,lastPhase,doneNote
 const sample=()=>source==='sample'
 const live=()=>source==='live'
+const preparing=()=>!d0&&!cross&&!!record()?.preparing
 let tracking=null,d0=null,suspended=null,cross=null,pov
 const sceneName=()=>sample()?'实拍示例':live()?'实时陪练':'自主练习'
-const read=()=>({s,p,method,steps:steps.slice(),focus:focus.slice(),following:!!follow,source,selected})
+const read=()=>({s,p,method,steps:steps.slice(),focus:focus.slice(),following:!!follow||!!cross?.lesson.expected,source,selected,
+  lesson:cross?{stage:cross.lesson.stage,phase:cross.lesson.phase}:undefined})
 function view(){
   if(live())return pov.resume()
-  if(d0||cross)return scene.reset('D',[.59,.46])
+  if(d0||cross)return scene.reset('D',[.59,cross?.lesson.task?.group?-.77:.46])
   centerView(scene,s,selected?[selected]:focus)
 }
 function paint(){
@@ -80,8 +84,8 @@ function enableSelection(){
   canvas.addEventListener('dblclick',()=>{if(!d0&&!cross)choose()})
 }
 function focusNow(){
-  if(cross)return [cross.lesson.task.target]
-  if(s===home)return []
+  if(cross)return cross.lesson.task.focus.slice()
+  if(s===home||preparing())return []
   if(follow)return follow.targets[follow.n]||[]
   return plan(s,method).focus
 }
@@ -101,6 +105,7 @@ function rail(){
   const active=$('rail').querySelector('[aria-current]')
   if(active)$('rail').scrollLeft=active.offsetLeft-$('rail').offsetLeft-10
   $('courseLabel').textContent=method?'CFOP':'层先法'
+  $('caseEntry').hidden=!method
   if(lastPhase!==p||updating)suggest()
   lastPhase=p
 }
@@ -113,6 +118,11 @@ function goal(){
   $('goal').title=stage?.goal||'六面已复原'
 }
 function promptText(){
+  if(preparing()){
+    $('prompt').dataset.action='startLesson'
+    $('prompt').innerHTML=icon(s===home?'shuffle':'playCircle')+(s===home?'请先自己打乱几步':'打乱好了，开始跟练')
+    return
+  }
   $('prompt').dataset.action=selected?'placement':'hint'
   $('prompt').innerHTML=selected?icon('view')+'对照归位位置':icon(p<0?'check':'playCircle')+(p<0?'查看复原状态':'查看下一步')
 }
@@ -120,7 +130,7 @@ function sync(force=false,reorient=false){
   if(d0){syncD0();return}
   if(selected)choose('',false)
   const old=p
-  p=cross?0:follow?follow.stage:stageOf(s,method)
+  p=cross?cross.lesson.stage:follow?follow.stage:stageOf(s,method)
   if(old!==p||force)rail()
   goal()
   focus=focusNow()
@@ -211,7 +221,7 @@ function enterPractice(state,label,options={}){
   if(stream){
     tracking=livePractice({video:$('live'),state:s,context:options.context,onMoves:cameraMoves,onView:pov.receive,
       onError:e=>{if(actual===stream)endCamera('实时识别暂停。'+e.message)}})
-  }else if(!d0&&s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
+  }else if(!d0&&!cross&&s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
 }
 // D0 borrows the live stream and the current state. It does not send the
 // target move to the recognizer or mix course turns into the solve record.
@@ -260,23 +270,31 @@ function exitD0(){
   }
   openCross(session&&session===record()?session:null)
   sync(true,true)
-  if(s===home)notify(live()?'魔方已复原。可以自己拧几步再练习。':'已经是复原态。可以点击「换个打乱」开始练习。')
+  if(!cross&&s===home)notify(live()?'魔方已复原。可以自己拧几步再练习。':'已经是复原态。可以点击「换个打乱」开始练习。')
 }
 function practiceStage(i){
-  if(i<0||i>=tracks[method].length)return
-  if(i===0&&!method&&!d0){
-    if(cross)return
-    if(!sample()&&stageOf(s)===0&&!record()?.done){
-      if(!record())newSession(s,method,'白色十字练习')
-      openCross();sync(true,true);return
-    }
-    if(live()){notify('四条白棱已经对齐。可以开始练习底层角块。');return}
+  if(d0||i<0||i>=tracks[method].length)return
+  if(cross?.lesson.stage===i){
+    if(document.body.classList.contains('cross-chat'))$('crossReturn').click()
+    else $('howCoach').click()
+    return
   }
+  if(!cross&&!sample()&&stageOf(s,method)===i&&!record()?.done){
+    if(!record())newSession(s,method,tracks[method][i].label+'练习')
+    openCross();sync(true,true);return
+  }
+  // Never silently swap live camera input for a canned demonstration.
+  if(live())return notify('实物练习跟随手里的魔方。请先完成当前目标，或关闭相机再切换到屏幕专项练习。')
   const state=stageSample(i,method,clip.start)
-  enterPractice(state,tracks[method][i].label+'练习')
+  const start=()=>enterPractice(state,tracks[method][i].label+'练习')
+  if(!cross||!record()?.seq)return start()
+  dialog('切换到「'+tracks[method][i].label+'」？','<p>这会保存并结束当前练习，载入专门用于这一关的屏幕魔方。</p><div class="actions">'+
+    '<button class="light" data-action="dismiss">继续当前题</button><button class="primary" id="switchStage">开始专项练习</button></div>')
+  $('switchStage').onclick=start
 }
 function crossSave(){
   if(!cross||!record())return false
+  record().guided=true
   record().crossDraft=cross.lesson.snapshot()
   return save()
 }
@@ -287,21 +305,26 @@ function closeCross(){
   cross=null
 }
 function openCross(resume){
-  if(method||d0||cross)return
-  const lesson=resume?CrossLesson.resume(s,resume.crossDraft):new CrossLesson(s)
-  if(!lesson?.task)return
+  if(d0||cross||record()?.done||resume?.preparing||resume&&!resume.crossDraft&&!resume.guided)return
+  const lesson=StageLesson.resume(s,resume?.crossDraft,method)||StageLesson.current(s,method)
+  if(!lesson?.task){
+    if(record()){record().guided=true;record().preparing=true;save()}
+    return
+  }
+  if(record())delete record().preparing
   if(document.body.classList.contains('big'))toggleFull()
   follow=null
   cross=crossView(lesson,{
-    locked:()=>locked,paint,hint:()=>{logHint(0);crossSave()},
+    locked:()=>locked,paint,live,hint:()=>{logHint(lesson.stage);crossSave()},
     lookAt:face=>{
       const angles={U:[.45,1.13],R:[1.18,.36],F:[.39,.36],D:[.45,-1.13],L:[-1.18,.36],B:[2.76,.36]}
       if(live())pov.hint(angles[face])
-      else scene.reset('D',angles[face]||[.59,.46])
+      else if(angles[face])scene.reset('D',angles[face])
+      else view()
     },
     exit:()=>{
       closeCross()
-      if(record()){delete record().crossDraft;save()}
+      if(record()){delete record().crossDraft;delete record().guided;save()}
       sync(true,true)
     }
   })
@@ -311,27 +334,41 @@ function crossMove(moves,recovered=false){
   if(!moves.length)return
   cross.clock()
   const c=cross.lesson
+  const task=c.task
   const result=c.observe(moves,recovered||$('dialog').open)
   s=c.state
   const complete=c.phase==='done'
   for(const [i,m] of moves.entries()){
     steps.push(m)
-    logMove(m,0,complete&&s===home&&i===moves.length-1)
+    logMove(m,c.stage,complete&&s===home&&i===moves.length-1)
   }
   if(!complete){
     cross.refresh(result);crossSave();sync()
     return
   }
   const r=record()
-  r.cross=c.stats
+  if(c.stage===0)r.cross=c.stats
+  else (r.reports??={})[c.stage]=c.stats
   closeCross()
   delete r.crossDraft
-  if(s===home&&live())endCamera('')
+  const solved=s===home
+  if(solved&&live())endCamera('')
   sync(true,true);save()
-  dialog('白色十字 · 阶段总结',
-    '<div class="summary-hero">'+tiny(targetFaces(0,0))+'<div><h2>4 / 4 条白棱已归位</h2><p>白色十字和四个侧面的中心都对齐了。</p></div></div>'+
-    crossReport(r.cross)+'<div class="actions"><button class="light" id="crossProfile">查看个人主页</button><button class="primary" data-action="dismiss">'+
-    (s===home?'完成练习':'继续练习 · '+tracks[method][p].label)+'</button></div>','summary crossSummary')
+  const {meta,success}=notes(method,c.stage)
+  const next=tracks[method][p]
+  const recap=solved?'<p class="courseResult">'+(method?'CFOP':'层先法')+' · '+steps.length+' 次转动（含跟练和回退） · '+format(duration())+'</p>':''
+  const heading=solved?'54 / 54 · 六面已复原':meta.label+'已完成'
+  dialog(meta.label+' · 阶段总结',
+    '<div class="summary-hero">'+tiny(solved?home:targetFaces(c.stage,method),meta.i>=3)+'<div><h2>'+heading+'</h2><p>'+success+'</p></div></div>'+
+    recap+crossReport(c.stats,method,c.stage)+lastFormula(task)+
+    (next?'<div class="nextPreview">'+tiny(targetFaces(p,method),next.i>=3)+'<div><b>下一关 · '+next.label+'</b><p>'+next.goal+'</p></div></div>':'')+
+    '<div class="actions"><button class="light" id="crossProfile">查看个人主页</button><button class="primary" id="nextLesson" data-action="dismiss">'+
+    (solved?'完成练习':'继续 · '+next.label)+'</button></div>','summary crossSummary',()=>{
+      if(!solved&&record()===r&&!d0){
+        openCross()
+        sync(true,true)
+      }
+    })
   $('crossProfile').onclick=()=>{close();actions.archive()}
 }
 function togglePlay(){
@@ -425,9 +462,11 @@ function applyMove(m,type,finish){
     if(!follow)notify('转法发生变化。已保留你的操作，示范会按新状态计算。')
     else if(follow.n===follow.path.length){follow=null;if(s!==home)notify('这一组完成了，试着自己找下一块。')}
   }
-  logMove(m,order,finish&&s===home,type==='assist')
+  const setup=preparing()
+  logMove(m,order,!setup&&finish&&s===home,type==='assist')
+  if(!setup&&finish&&s!==home&&record()?.guided&&!follow)openCross()
   sync()
-  if(finish&&s===home){
+  if(!setup&&finish&&s===home){
     if(live())endCamera('')
     doneNote=setTimeout(()=>summary(true),450)
   }
@@ -441,10 +480,10 @@ function cameraMoves(moves,next,recovered){
     d0.accept(moves,next,recovered)
     return true
   }
-  const modal=$('dialog')
+  const modal=$('dialog'),covered=modal.open
   if(modal.open&&modal.matches('.demo,.placement,.inspect,.summary'))close()
   if(recovered&&record())(record().inferred??=[]).push([steps.length+1,steps.length+moves.length])
-  if(cross)crossMove(moves,recovered)
+  if(cross)crossMove(moves,recovered||covered)
   else moves.forEach((m,i)=>applyMove(m,'camera',i===moves.length-1))
   return live()
 }
@@ -479,6 +518,7 @@ function followSteps(group){
 function askForHint(){
   if(locked)return
   if(cross){
+    if($('dialog').open)close()
     if(document.body.classList.contains('cross-chat'))$('crossReturn').click()
     if(!cross.lesson.expected)$('crossHelp').querySelector('[data-help=one]').click()
     else if(!cross.lesson.reveal)$('crossFace').click()
@@ -521,8 +561,9 @@ function controls(){
 const faceNameShort=f=>'上右前下左后'[FACES.indexOf(f)]
 function lessons(){
   dialog('选择练习路线','<div class="courses">'+courseNames.map((title,c)=>'<button class="choice '+(c===method?'chosen':'')+'" data-method="'+c+'">'+tiny(targetFaces(c?1:0,c))+
-    '<span><strong>'+title+'</strong><small>'+(c?'十字、F2L 配对，再分步完成 OLL 和 PLL。':'从白色十字开始，分七关认识棱块和角块。')+'</small></span>'+icon(c===method?'check':'right')+'</button>').join('')+'</div>'+
-    '<small>切换路线会保留当前的魔方状态。点击上方任一阶段可单独练这一关。</small>','lessons')
+    '<span><strong>'+title+'</strong><small>'+(c?'Cross、四组 F2L、完整 OLL 和 PLL。':'从白色十字开始，七关练到六面复原。')+'</small></span>'+icon(c===method?'check':'right')+'</button>').join('')+'</div>'+
+    '<button class="practiceBank" data-action="library">'+icon('books')+'CFOP 专项练习 · 119 题'+icon('right')+'</button>'+
+    '<small>切换路线会保留当前魔方，从尚未完成的关卡开始。每题先跟练，再拧回起点，最后自己做一遍。</small>','lessons')
 }
 function preferences(){
   dialog('陪练设置',
@@ -573,21 +614,37 @@ function releaseCamera(){
 function endCamera(note='已关闭摄像头，保留当前魔方和练习记录。'){
   if(!actual)return
   releaseCamera()
-  source='manual';removeCustomBox();sync(true)
+  source='manual';removeCustomBox();cross?.refresh();sync(true)
   d0?.sourceChanged()
   if(note)notify(note)
 }
+function resumeLesson(r){
+  if(r!==record())enterPractice(r.start,r.label,{method:r.method,resume:r})
+}
 function showScan(){
   if(live())endCamera('')
-  scan({media,state:s,onFinish:(state,stream,context)=>{
-    enterPractice(state,stream?'相机陪练':'六面建模练习',{stream,context,basics:true})
-  }})
+  const last=pending()
+  scan({media,state:s,method,
+    onScreen:c=>enterPractice(clip.start,'屏幕练习',{basics:true,method:c}),
+    onContinue:last?()=>resumeLesson(last):null,
+    onFinish:(state,stream,context,c)=>{
+      enterPractice(state,stream?'相机陪练':'六面建模练习',{stream,context,basics:true,method:c})
+    }})
 }
 const actions={
+  startLesson:()=>{
+    if(!preparing())return
+    if(s===home)return notify('先自己拧几步，打乱后再点这里开始跟练。')
+    openCross();sync(true,true)
+  },
   basics:()=>openD0(),
   daily,coach:()=>{if(d0)return;if(document.body.classList.contains('big'))toggleFull();else lessons()},
-  archive:()=>archive(r=>{if(r!==record())enterPractice(r.start,r.label,{method:r.method,resume:r})}),
+  archive:()=>archive(resumeLesson),
   settings:preferences,scan:showScan,course:lessons,source:()=>menu('source'),speed:()=>menu('speed'),
+  library:()=>library({stage:method?p:1,live:live(),start:(state,name)=>{
+    enterPractice(state,name+'专项练习',{method:1})
+    clearChat()
+  }}),
   highlight:()=>{settings.light=!settings.light;save();sync()},
   full:toggleFull,orient:()=>{model.hidden=false;$('player').querySelector('[data-action=pip]').setAttribute('aria-pressed','true');if(d0||cross)view();else choose()},
   deselect:()=>choose(),placement:()=>selected?placement(read):inspect(read),endCamera,
@@ -597,7 +654,7 @@ const actions={
   play:togglePlay,prev:()=>seek(stepIndex-1),next:()=>seek(stepIndex+1),
   practice:()=>{
     if(cross){
-      if(!record())newSession(s,method,'白色十字练习')
+      if(!record())newSession(s,method,tracks[method][cross.lesson.stage].label+'练习')
       if(crossSave())notify('进度已保存在本机，可从个人主页继续练习。')
       return
     }
@@ -678,6 +735,7 @@ if(media)film.src=media
 scrub.oninput=e=>setTime(Number(e.target.value))
 setRate()
 if(location.hash==='#cross')enterPractice(clip.start,'白色十字练习',{method:0,defer:true,cross:true})
+else if(location.hash==='#cfop')enterPractice(clip.start,'CFOP 练习',{method:1,defer:true,cross:true})
 else if(location.hash==='#d0')enterPractice(clip.start,'转动入门后练习',{basics:true})
 else if(hasDemo){enterSample();if(location.hash==='#scan')showScan()}
 else{enterPractice(clip.start,'入门练习',{defer:true});showScan()}

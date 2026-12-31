@@ -56,3 +56,18 @@ test('Do not render untrusted notation or impossible counters from file or local
     assert.equal(crossReport(r),'')
   }
 })
+
+test('Per-stage reports roundtrip across both courses with validated numbers, no cross-only advice',()=>{
+  const one={...sample,tasks:1,initial:0,independent:1,broken:0,loops:0,mistakes:{}}
+  const sessions=[{...row,method:0,reports:{1:sample,2:sample,3:one,4:one,5:one,6:one}},
+    {...row,method:1,reports:{1:sample,2:one,3:one},guided:true}]
+  const profile=importData({version:2,days:{},sessions})
+  const copy=importData(exportData(profile))
+  assert.deepEqual(profile,copy)
+  assert.equal(copy.sessions[1].guided,true)
+  assert.match(crossReport(one,1,3),/1 \/ 1 题/)
+  assert.match(crossReport(sample,1,1),/2 \/ 3 组/)
+  for(const reports of [{4:one},{3:sample},{'0':sample},{'1':null},{wrong:sample}]){
+    assert.throws(()=>importData({version:2,days:{},sessions:[{...row,method:1,reports}]}))
+  }
+})

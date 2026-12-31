@@ -5,18 +5,32 @@ import {cameraStage} from './acquire.mjs'
 const faces='FRBLUD'
 const order=f=>FACES.indexOf(f)
 const swatch=f=>'<i style="--t:'+palette[f]+'"></i>'+names[f]
-export function scan({media,state,onFinish}){
+export function scan({media,state,onFinish,method=0,onScreen,onContinue}){
   let scene,loop,picked='U',sampled,mode,release=()=>{}
   const d=dialog('扫描魔方',
-    '<div class="mode scanModes"><button data-tab="cam">逐面拍摄</button><button data-tab="hand">手动填色</button><button data-tab="demo">示例</button></div><div id="scanBody"></div>',
+    '<div class="mode scanModes"><button data-tab="cam">逐面拍摄</button><button data-tab="hand">手动填色</button><button data-tab="demo">示例</button></div><div id="scanBody"></div>'+
+    '<div id="screenPractice"><button id="screenStart" class="text-link" hidden>用屏幕魔方练习</button>'+
+    '<button id="continueLast" class="text-link" hidden>继续上次练习</button></div>',
     'scanDialog',()=>release())
   const body=$('scanBody'),nav=d.querySelector('.scanModes')
+  $('quit').insertAdjacentHTML('beforebegin','<label id="scanRoute"><span>复原课程</span><select aria-label="选择复原课程" id="scanCourse">'+
+    '<option value="0">入门 · 层先法</option><option value="1">进阶 · CFOP</option></select></label>')
+  const course=$('scanCourse')
+  course.value=String(method)
+  if(onScreen){
+    $('screenStart').hidden=false
+    $('screenStart').onclick=()=>{close();onScreen(Number(course.value))}
+  }
+  if(onContinue){
+    $('continueLast').hidden=false
+    $('continueLast').onclick=()=>{close();onContinue()}
+  }
   const dismiss=d.onclick
   // Do not discard photographs on an accidental click against the backdrop.
   d.onclick=e=>{if(!nav.hidden)dismiss(e)}
   function finish(s,stream,context){
     if(checkState(s)){notify('请先核对颜色。');return}
-    close();onFinish(s,stream,context)
+    close();onFinish(s,stream,context,Number(course.value))
   }
   function badgeRow(s){
     return '<div class="thumbs">'+[...faces].map((f,i)=>'<button class="thumbnail" data-side="'+i+'">'+thumb(f,s)+'</button>').join('')+'</div>'

@@ -2,6 +2,7 @@
 import {BLOCKS,FACELETS,FACES,identity} from '../src/adapters/puzzles/333/review/model-state.js'
 import {permutation} from '../src/adapters/puzzles/333/review/view-math.js'
 import {home,palette,names} from '../src/adapters/puzzles/333/blind/bld-cube.js'
+import {lastLayerLibrary} from './last-layer.mjs'
 export {BLOCKS,FACES,home,palette,names,identity}
 export const list=s=>s.trim().split(/\s+/).filter(Boolean)
 export const inverse=m=>m.endsWith('2')?m:m.endsWith("'")?m[0]:m+"'"
@@ -87,8 +88,8 @@ const stages=[
 const advanced=[
   {...stages[0],label:'Cross 十字'},
   {i:1,label:'F2L 前两层',unit:'配对归位',ids:mid,goal:'观察角块和对应的棱块，将四组角棱对分别送回槽位。'},
-  {i:4,label:'OLL 顶层朝向',unit:'贴纸朝上',ids:yellow.concat(corners),goal:'先观察顶层棱和角的朝向，分两步将黄色面翻正。'},
-  {i:6,label:'PLL 顶层排列',unit:'位置正确',ids:corners.concat(yellow),goal:'保持顶层颜色，先调整角块位置，再放好四条棱。'}
+  {i:4,label:'OLL 顶层朝向',unit:'黄色朝外',ids:yellow.concat(corners),goal:'观察黄色贴纸的分布，用一组公式翻正整个黄面，前两层保持完整。'},
+  {i:6,label:'PLL 顶层排列',unit:'位置正确',ids:corners.concat(yellow),goal:'根据四周侧色辨认排列，交换顶层棱角，最后对齐侧面中心。'}
 ]
 export const tracks=[stages,advanced]
 export const courseNames=['三阶入门 · 层先法','三阶进阶 · CFOP']
@@ -104,6 +105,7 @@ export function stageOf(s,c=0){
 }
 const side='FRBL'
 const around=(m,k)=>side.includes(m[0])?side[(side.indexOf(m[0])+k)%4]+m.slice(1):m
+export const lastLayer=lastLayerLibrary({home,play,list,back,around})
 const action=seq=>{
   const fwd=Array.from({length:54},(_,i)=>i)
   for(const m of seq){
@@ -159,9 +161,9 @@ function solvePart(s,i){
   const focus=ids.filter((id,j)=>!keep[j]&&ok(marker(result,to(id),id),j))
   return {moves:path,focus,phase:i,result}
 }
-function pairBlock(s){
+function pairBlock(s,wanted){
   const locked=mid.filter(id=>ready(s,id)&&ready(s,'U'+id)),find=pieces(s)
-  const opts=mid.filter(id=>!locked.includes(id)).map(id=>{
+  const opts=mid.filter(id=>!locked.includes(id)&&(!wanted||wanted===id)).map(id=>{
     const ids=[...locked,id].flatMap(x=>['U'+x,x])
     const orig=ids.map(x=>marker(s,find(x),x)),dest=ids.map(x=>marker(home,slot(x),x))
     const preserve=cornerActions.filter(a=>dest.slice(0,-2).every(i=>a.fwd[i]===i))
@@ -170,14 +172,69 @@ function pairBlock(s){
   })
   return opts.sort((a,b)=>a.moves.length-b.moves.length)[0]
 }
+
+// During exploration the learner may disturb other slots. Only rebuild
+// the ones required for this question, keeping already correct slots intact.
+export function slotPath(s,c,stage,required){
+  if(c&&stage===1){
+    const path=[]
+    for(const id of required){
+      if(ready(s,id)&&ready(s,'U'+id))continue
+      const step=pairBlock(s,id)
+      s=step.result;path.push(...step.moves)
+    }
+    return path
+  }
+  if(c||![1,2].includes(stage))throw Error('请选择底角或中棱练习')
+  const ids=stages[stage].ids.filter(id=>required.includes(id)||ready(s,id))
+  const find=pieces(s),orig=ids.map(id=>marker(s,find(id),id)),dest=ids.map(id=>marker(home,slot(id),id))
+  const exact=v=>v.every((p,j)=>p===dest[j])
+  return exact(orig)?[]:search(orig,allActions[stage],exact)
+}
+
+// Build a finite drill set for the last F2L slot. There are 150 ordered
+// corner/edge positions with the other slots solved. Grouping the four
+// D-layer setups leaves 41 unsolved patterns and the completed slot.
+let pairs
+export function pairCases(){
+  if(pairs)return pairs.slice()
+  const protect=mid.slice(1).flatMap(id=>['U'+id,id]).map(id=>marker(home,slot(id),id))
+  const options=cornerActions.filter(a=>protect.every(i=>a.fwd[i]===i))
+  const tag=s=>['UFR','FR'].map(id=>marker(s,locate(s,id),id)).join('/')
+  const queue=[{state:home,moves:[]}],seen=new Set([tag(home)])
+  for(const node of queue)for(const option of options){
+    const state=play(node.state,option.seq),key=tag(state)
+    if(seen.has(key))continue
+    seen.add(key)
+    queue.push({state,moves:[...back(option.seq),...node.moves]})
+  }
+  const cases=new Map()
+  for(const item of queue){
+    const key=[tag(item.state),...down.map(a=>tag(play(item.state,a.seq)))].sort()[0]
+    if(!cases.has(key)||cases.get(key).moves.length>item.moves.length)cases.set(key,item)
+  }
+  if(queue.length!==150||cases.size!==42)throw Error('请检查角棱槽位覆盖范围')
+  pairs=[...cases.values()].filter(item=>item.moves.length).sort((a,b)=>a.moves.length-b.moves.length)
+  return pairs.slice()
+}
+
+export function nextPart(s,c,stage){
+  if(c&&stage===1)return pairBlock(s)
+  if(c&&stage>=2){
+    const pattern=lastLayer.match(s,stage),moves=pattern.moves
+    const ids=tracks[c][stage].ids
+    const focus=ids.filter(id=>stage===3?!ready(s,id):home[marker(s,locate(s,id),id)]!=='D')
+    return {phase:stage===2?4:6,moves,focus,result:play(s,moves),pattern}
+  }
+  return solvePart(s,stage)
+}
 // 换阶段之前，检查之前完成的部分在本组手序结束时仍然成立。
 export function plan(s,c=0){
   const stage=stageOf(s,c),parts=[]
   if(stage<0)return {parts,moves:[],focus:[]}
   let state=s
   for(let i=0;i<9&&stageOf(state,c)===stage;i++){
-    const phase=stageOf(state,0)
-    const group=c&&stage===1?pairBlock(state):solvePart(state,phase)
+    const group=nextPart(state,c,stage)
     state=group.result
     parts.push(group)
   }
