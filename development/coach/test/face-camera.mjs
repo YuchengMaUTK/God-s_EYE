@@ -89,4 +89,7 @@ export async function enterFromSix(page,state){
   await loadSix(page,state)
   await approveSix(page)
   await checkEntered(page,state)
+  // These callers test unguided tracking and chat. The lesson itself has
+  // a separate camera run that stays in the course after D0.
+  if(await page.$('body.in-cross'))await page.click('#crossExit')
 }

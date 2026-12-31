@@ -37,6 +37,17 @@
 .basicStats details[open] summary i{transform:rotate(180deg)}
 .basicStats .stageStats{margin:10px 0 6px;background:white;overflow-wrap:anywhere}
 .basicStats td:first-child{color:var(--blue);font:600 14px var(--number)}
+.crossReview{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff;margin-top:12px}
+.crossReview h3{color:var(--mint)}
+.crossReview .barline{margin-bottom:10px}
+.session .crossReview{margin:0 0 10px}
+.crossReport{container-type:inline-size;overflow-wrap:anywhere;text-align:left}
+.crossReport dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin:0 0 8px}
+.crossReport dt{color:var(--muted);font-size:12px}
+.crossReport dd{font-size:16px;font-weight:600;color:var(--ink);margin:4px 0 0}
+.crossReport .crossAdvice{background:#edf8f4;padding:11px 13px;border-radius:11px;margin-top:10px}
+.crossReport .crossAdvice p{font-size:13px;line-height:1.65;color:#18564b}
+@container (max-width:438px){.crossReport dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .archive .subhead{margin:22px 0 14px}
 .archive .week{height:127px;margin-bottom:12px}
 .archive .week>div{min-width:0}
@@ -55,7 +66,7 @@
 #profileError{margin-top:10px;font-size:13px}
 @media(max-width:640px){
   .archive .dialog-body{padding:14px}
-  #profileBanner,#personForm,.todayProgress,.resumeCard,.basicStats{padding:12px}
+  #profileBanner,#personForm,.todayProgress,.resumeCard,.basicStats,.crossReview{padding:12px}
   .basicStats p,.basicStats summary{font-size:12px}
   .basicStats th{padding-inline:1px}
   #profileBanner,.resumeCard{gap:9px}

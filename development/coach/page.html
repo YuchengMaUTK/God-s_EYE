@@ -78,6 +78,23 @@
     </div>
     <div class="popup" id="menu" hidden></div>
   </div>
+  <div id="crossDock" hidden>
+    <div id="crossOffer" hidden role="status">
+      <strong>需要帮忙吗？</strong>
+      <button class="primary" data-help="one">提示一步</button>
+      <button class="light" data-help="full">跟到完成</button>
+      <button id="crossDismiss" class="icon" aria-label="先自己试试"><i data-i="close"></i></button>
+    </div>
+    <div id="crossInstruction"><b id="crossStep"></b><small id="crossCount"></small></div>
+    <strong id="crossLetter" aria-live="polite"></strong>
+    <button id="crossFace" class="light" aria-controls="crossCue">哪个中心面？</button>
+    <button id="crossCue" hidden title="收起本步的中心面提示"></button>
+    <div id="crossHelp" hidden>
+      <button class="light" data-help="one">提示一步</button>
+      <button class="primary" data-help="full">跟到完成</button>
+    </div>
+    <button id="crossCancel" data-help="" hidden>自己试</button>
+  </div>
   <div class="log">
     <div class="logtitle"><i data-i="motion"></i><strong>转动记录</strong><span id="moveCount">0 步</span></div>
     <div id="moves"></div>
@@ -100,7 +117,25 @@
   </div>
   <footer id="d0Buttons"></footer>
 </aside>
+<aside id="crossLesson" aria-label="白色十字练习" hidden>
+  <header><h1>白色十字</h1><button id="crossChat"><i data-i="spark"></i>问教练</button></header>
+  <div id="crossPane">
+    <div id="edgeTrack" aria-label="白棱进度"></div>
+    <h2 id="crossTitle"></h2>
+    <p id="crossGoal"></p>
+    <div id="crossPair">
+      <div><div id="crossFrom" class="cube-stage"></div><b>现在</b><small id="crossAt"></small></div>
+      <i data-i="right"></i>
+      <div><div id="crossTo" class="cube-stage"></div><b>归位后</b><small id="crossDest"></small></div>
+    </div>
+    <div id="crossPhases"><span>跟练</span><i data-i="right"></i><span>回退</span><i data-i="right"></i><span>独立探索</span></div>
+    <p id="crossTip"></p>
+    <div id="crossFeedback" role="status"></div>
+  </div>
+  <footer><button id="crossExit">退出分步教学</button><span id="crossTally"></span></footer>
+</aside>
 <aside class="coach">
+  <button id="crossReturn" hidden><i data-i="undo"></i>返回白色十字</button>
   <header class="coach-head"><span class="stars"><i data-i="spark"></i></span><h1>魔方教练</h1><button type="button" class="tag" id="coachMode" aria-pressed="false" aria-haspopup="dialog">本地教练</button><button class="icon" data-action="chatReset" title="新对话" aria-label="新对话"><i data-i="compose"></i></button></header>
   <button id="goal" data-action="goal"></button>
   <div class="transcript" id="messages" aria-live="polite"></div>

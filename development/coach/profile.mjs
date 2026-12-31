@@ -44,7 +44,7 @@ export function newSession(state,method,label,resume=null,defer=false){
   }
   draft=null
   const last=pending()
-  if(last&&last!==resume)last.closed=true
+  if(last&&last!==resume){last.closed=true;delete last.crossDraft}
   if(resume)current=resume
   else{
     const p=Math.max(0,stageOf(state,method))

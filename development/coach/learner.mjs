@@ -82,19 +82,20 @@ export function describeProfile(profile,date=new Date()){
   let next=null
   if(pending){
     const state=play(pending.start,unpack(pending.seq))
-    const stage=stageOf(state,pending.method)
-    next={state,stage,label:tracks[pending.method][stage]?.label||'六面已复原'}
+    const phase={guide:'跟练',rewind:'回退',explore:'独立探索'}[pending.crossDraft?.phase]
+    const stage=phase?0:stageOf(state,pending.method)
+    next={state,stage,label:phase?'白色十字 · '+phase:tracks[pending.method][stage]?.label||'六面已复原'}
   }
   return {stat,person,total,daysActive,streak,week,stages,pending,next}
 }
 export const exportData=({person,days,sessions,d0})=>({version:2,person:identity(person),days,d0,
-  sessions:sessions.map(({seq,...s})=>({...s,moves:unpack(seq)}))})
+  sessions:sessions.map(({seq,crossDraft,...s})=>({...s,moves:unpack(seq)}))})
 function need(ok){if(!ok)throw Error('档案不完整，请使用从智能陪练导出的 JSON 文件。')}
 function num(n){need(Number.isSafeInteger(n)&&n>=0);return n}
 const fields=(v,keys)=>Object.fromEntries(keys.map(k=>[k,num(v?.[k]??0)]))
+const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
 export function readD0(source){
   if(source===undefined)return emptyD0()
-  const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
   need(object(source)&&object(source.byMove))
   const byMove={}
   for(const [move,raw] of Object.entries(source.byMove)){
@@ -111,6 +112,27 @@ export function readD0(source){
     byMove[move]={...r,confusions}
   }
   return {...fields(source,['completed','warmups','explored','time']),byMove}
+}
+// Each session may have one completed white cross. Keep counters only; the
+// session already encodes the moves and a new copy of that log isn't needed.
+export function readCross(source){
+  need(object(source)&&object(source.mistakes))
+  const keys=['time','initial','tasks','independent','hints','faces','exploreTime','exploreMoves','broken','loops','attempts']
+  const row=Object.fromEntries(keys.map(k=>[k,num(source[k])]))
+  need(row.initial+row.tasks<=4&&row.independent<=row.tasks&&row.exploreTime<=row.time)
+  const mistakes={}
+  let total=0
+  for(const [target,actuals] of Object.entries(source.mistakes)){
+    need(dict.includes(target)&&object(actuals))
+    for(const [move,count] of Object.entries(actuals)){
+      need(dict.includes(move)&&move!==target&&num(count)>0)
+      total+=count
+      need(total<=row.attempts)
+      mistakes[target]??={}
+      mistakes[target][move]=count
+    }
+  }
+  return {...row,mistakes}
 }
 // An import is only offered on an empty browser profile. Parse a copy and
 // validate every session before committing anything to localStorage.
@@ -133,6 +155,7 @@ export function importData(data){
     need(Array.isArray(inferred)&&inferred.length<=s.moves.length)
     for(const a of inferred)need(Array.isArray(a)&&a.length===2&&num(a[0])>=1&&num(a[1])>=a[0]&&a[1]<=s.moves.length)
     return {...fields(s,['at','time','assists','hints','p']),label:s.label,start:s.start,method:s.method,
+      ...(s.cross!==undefined?{cross:readCross(s.cross)}:{}),
       ...(inferred.length?{inferred:inferred.map(a=>a.slice())}:{}),
       done:!!s.done,closed:!!s.closed,seq:pack(s.moves),
       spent:fields(s.spent,keys),byStep:fields(s.byStep,keys),byHelp:fields(s.byHelp,keys)}

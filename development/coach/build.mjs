@@ -59,7 +59,7 @@ const app=await build({entryPoints:['coach/main.mjs'],write:false,format:'iife',
     }
   }]})
 const data=jsonScript({files,worker:await worker})
-const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','responsive','camera','profile','d0'].map(n=>text('coach/'+n+'.css')).join('\n'))
+const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','responsive','camera','profile','d0','cross'].map(n=>text('coach/'+n+'.css')).join('\n'))
  .replaceAll('@@LOGO@@',base('src/logo.png'))
  .replace('@@VISION@@',()=>data)
  .replace('@@NOTICES@@',()=>jsonScript(text('THIRD_PARTY_NOTICES.txt')))

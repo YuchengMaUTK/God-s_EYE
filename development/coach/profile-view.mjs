@@ -1,6 +1,7 @@
 import {fmt,tracks,courseNames} from './cube.mjs'
 import {$,icon,prettyTime,dialog,close,safe,tiny} from './ui.mjs'
 import {describeProfile,identity,levels,day,today,unpack,exportData,practicedD0} from './learner.mjs'
+import {crossReport} from './cross-report.mjs'
 
 const initial=name=>Array.from(name||'我')[0].toUpperCase()
 const friendly=person=>person.name||'魔方学员'
@@ -9,13 +10,21 @@ export function refreshName(person){
   $('profileEntry').title=friendly(person)+' · 个人主页'
 }
 const time=ms=>prettyTime(Math.floor(ms/1000))
+function crossReview(session,latest=false){
+  if(!session?.cross)return ''
+  const report=crossReport(session.cross)
+  if(!report)return ''
+  const when=latest?'<small>'+day(new Date(session.at))+'</small>':''
+  const title=latest?'最近一次白色十字':'白色十字总结'
+  return '<div class="crossReview"><div class="barline"><h3>'+title+'</h3>'+when+'</div>'+report+'</div>'
+}
 function historyItem(x){
   const when=new Date(x.at)
   const at=day(when).slice(5).replace('-','月')+'日 '+when.toTimeString().slice(0,5)
   const detail=tracks[x.method].map((p,j)=>(x.byStep[j]||x.spent[j]||x.byHelp[j])?
     '<span>'+p.label+'</span><b>'+time(x.spent[j]||0)+'</b><b>'+(x.byStep[j]||0)+' 步</b><b>示范 '+(x.byHelp[j]||0)+' 次</b>':'').join('')
   return '<details class="session"><summary><div><b>'+safe(x.label)+'</b><small>'+at+' · '+(x.done?'已复原':x.closed?'已结束':'未完成')+'</small></div><span>'+time(x.time)+' · '+x.seq.length+' 步</span>'+icon('down')+'</summary>'+
-    '<section><small>'+courseNames[x.method]+'</small><div class="spent">'+detail+'</div><small>跟练代转 '+x.assists+' 步</small><p class="mono">'+(unpack(x.seq).map(fmt).join(' ')||'还没有转动')+'</p>'+
+    '<section>'+crossReview(x)+'<small>'+courseNames[x.method]+'</small><div class="spent">'+detail+'</div><small>跟练代转 '+x.assists+' 步</small><p class="mono">'+(unpack(x.seq).map(fmt).join(' ')||'还没有转动')+'</p>'+
     (x.inferred?.length?'<small>第 '+safe(x.inferred.map(([a,b])=>a===b?a:a+'–'+b).join('、'))+' 步为重新对齐时推算的等效转动，实际顺序可能不同。</small>':'')+'</section></details>'
 }
 function breakdown(stages){
@@ -42,7 +51,7 @@ function basics(d){
       '<table class="stageStats"><thead><tr><th>动作</th><th>首答正确</th><th>提示</th><th>平均用时</th><th>常拧成</th></tr></thead><tbody>'+table+'</tbody></table>'+
       '<small>每题只统计第一次作答，含提示后答对的题。纠正动作不重复计分。</small></details>':'')+'</section>'
 }
-function overview(info,d0){
+function overview(info,d0,latest){
   const {stat,person,total,streak,week,daysActive}=info
   const max=Math.max(...week.map(x=>x.n),1)
   const bars=week.map(x=>'<div title="'+x.date+' · '+prettyTime(x.n)+'"><small>'+shortTime(x.n)+'</small><span><b style="height:'+(x.n?Math.max(4,100*x.n/max):0)+'%"></b></span><small>'+(x.date===today()?'今天':'周'+x.label)+'</small></div>').join('')
@@ -51,7 +60,7 @@ function overview(info,d0){
   return '<div class="todayProgress"><div class="barline"><h3>今日目标</h3><span>'+(met?'已达标 · ':'')+time(stat.time)+' / '+person.goal+' 分钟</span></div>'+
     '<progress max="'+person.goal*60000+'" value="'+Math.min(stat.time,person.goal*60000)+'" aria-label="今日练习进度"></progress>'+
     '<div class="metrics">'+statList.map(([k,x])=>'<div><small>'+k+'</small><strong>'+x+'</strong></div>').join('')+'</div></div>'+
-    basics(d0)+
+    crossReview(latest,true)+basics(d0)+
     '<div class="barline subhead"><h3>近七天</h3><small>共 '+prettyTime(week.reduce((a,b)=>a+b.n,0))+'</small></div><div class="week">'+bars+'</div>'+
     '<div class="lifetime">累计练习 '+daysActive+' 天 · '+time(total.time)+' · 复原练习 '+total.turns+' 步 · 复原 '+total.done+' 次</div>'+
     breakdown(info.stages)
@@ -70,7 +79,7 @@ export function showProfile(data,handlers){
   const content='<div id="profileBanner"><b class="monogram">'+safe(initial(person.name))+'</b><div><h2>'+safe(friendly(person))+'</h2><small>'+levels[person.level]+' · 每天 '+person.goal+' 分钟</small></div><button class="text-link" id="editPerson">'+icon('compose')+'编辑资料</button></div>'+
     editor(person)+message+
     '<div class="mode profileTabs"><button class="active" id="overviewTab" aria-pressed="true">练习概览</button><button id="historyTab" aria-pressed="false">复原记录 · '+saved.length+'</button></div>'+
-    '<section id="overviewBody">'+overview(info,data.d0)+'</section>'+
+    '<section id="overviewBody">'+overview(info,data.d0,saved.find(s=>s.cross))+'</section>'+
     '<section id="historyBody" hidden>'+(saved.map(historyItem).join('')||empty)+'</section>'+
     '<div class="archive-foot"><small>本机保存每日统计、D0 汇总和最近 40 次复原练习。D0 用时计入每日目标。换浏览器或文件前可导出档案。相机画面和对话不会写入档案。</small><div>'+
     (handlers.restore?'<input type="file" accept=".json,application/json" hidden id="readProfile"><button class="light" id="importProfile">导入档案</button>':'')+
