@@ -275,10 +275,11 @@ await run(target,async page=>{
   if(mode==='zh'){
     const old=JSON.parse(readFileSync('test/fixtures/language-zh.json','utf8'))
     const profile=await page.evaluate(()=>GE_BUILD.classic)?'full':'community'
-    const base=old[profile],wrong=[]
+    // 抽取文字之后新增的只有规格列表里的几项。
+    const base=old[profile],wrong=[],added=/^自动(（.+）)?$|(竖|方)画面 · \d+ FPS$/
     assert.deepEqual(Object.keys(found),Object.keys(base))
     for(const [name,texts] of Object.entries(base)){
-      const lost=texts.filter(s=>!found[name].includes(s)),extra=found[name].filter(s=>!texts.includes(s))
+      const lost=texts.filter(s=>!found[name].includes(s)),extra=found[name].filter(s=>!texts.includes(s)&&!added.test(s))
       if(lost.length||extra.length)wrong.push({name,lost,extra})
     }
     if(wrong.length)console.log(JSON.stringify(wrong,null,1).slice(0,6000))

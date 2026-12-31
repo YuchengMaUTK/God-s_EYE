@@ -812,5 +812,11 @@ export default {
     'model.C': 'cleanC',
     'ledger.emptyFiltered': '暂无成绩',
     'pro.name': 'Andrew Y.Feng',
+    // 相机规格
+    'format.auto': '自动',
+    'format.autoPicked': '自动（{shape}）',
+    'format.rate': '{shape} · {fps} FPS',
+    'format.square': '{size} 方画面',
+    'format.tall': '{size} 竖画面',
   }
 }

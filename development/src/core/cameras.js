@@ -1,4 +1,6 @@
+import {say} from './i18n.js'
 import {zh} from './stored-text.js'
+import {nativePlan} from './camera-auto.js'
 import builtins from '../generated/cameras.js'
 
 // 分类只用标签和设备种类，不持久化文字、序列号或 deviceId。
@@ -18,6 +20,11 @@ function specOf(spec){
   if(width<16||height<16||width>16384||height>16384||fps<1||fps>480)throw Error(zh('cam.badSpec'))
   return {width,height,fps}
 }
+// 规格列表和「自动」后面用同一种叫法。
+export function shapeName(width,height){
+  const size=width===Math.round(height*16/9)||width===640&&height===480?height+'p':width+'×'+height
+  return height>width?say('format.tall',{size}):height===width?say('format.square',{size}):size
+}
 export function cameraRegistry(adapters=builtins){
   const base=adapters.find(a=>a.meta.id==='generic')
   // 非 UVC 采集可声明固定入口。枚举阶段不调用驱动，只有用户点击连接时才请求权限。
@@ -36,7 +43,7 @@ export function cameraRegistry(adapters=builtins){
     const specs=new Set([...base.impl.formats,...(identify(d).impl.formats||[])])
     return Array.from(specs,s=>{
       const {width,height,fps}=specOf(s)
-      return [s,(width===Math.round(height*16/9)||width===640&&height===480?height+'p':width+'×'+height)+' · '+fps+' FPS']
+      return [s,say('format.rate',{shape:shapeName(width,height),fps})]
     })
   }
   function choose(list,requested,wired=true){
@@ -49,11 +56,11 @@ export function cameraRegistry(adapters=builtins){
     const builtIn=best('builtin'),external=best('external')
     return {cameras,builtIn,external,chosen:cameras.find(d=>d.deviceId===requested)||builtIn||external||cameras[0]}
   }
-  async function open({media,device,spec,active=()=>true}){
+  async function open({media,device,spec,active=()=>true,native=false}){
     if(remoteCamera(device?.label))throw Error(zh('cam.localOnly'))
     const adapter=identify(device),port=ports.includes(device)
     const request=Object.freeze({...specOf(spec),device:input(device)})
-    const plans=(adapter.impl.constraints??base.impl.constraints)(request)
+    const plans=native?[nativePlan(request)]:(adapter.impl.constraints??base.impl.constraints)(request)
     if(!Array.isArray(plans)||!plans.length||plans.length>6)throw Error(zh('cam.badParams'))
     const selected=device?.deviceId||''
     for(const [index,plan] of plans.entries()){
@@ -80,6 +87,9 @@ export function cameraRegistry(adapters=builtins){
         if(tracks.length!==1||stream.getTracks().length!==1||track.readyState==='ended'||remoteCamera(track.label))
           throw Error(zh('cam.oneTrack'))
         const actual=track.getSettings?.()??{}
+        // 说是给了，尺寸却不对，也算没有这种规格。
+        if(native&&actual.width&&(actual.width!==request.width||actual.height!==request.height))
+          throw Object.assign(Error(zh('cam.mismatch')),{name:'OverconstrainedError'})
         if(!port&&selected&&actual.deviceId&&actual.deviceId!==selected)
           throw Error(zh('cam.changed'))
         const real=device?.label?adapter:identify(track)

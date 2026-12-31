@@ -79,6 +79,7 @@ export default {
     'cam.requestDone': 'The camera request already finished or expired',
     'cam.returnTrack': 'The driver must return the video track it requested',
     'cam.oneTrack': 'Expected one video track from a local camera',
+    'cam.mismatch': 'The camera gave a different format',
     'cam.changed': 'The devices changed. Refresh the list and choose a camera again.',
     'cam.denied': 'No camera permission. Allow this browser to use the camera, then try again',
     'cam.notFound': 'No camera found. Check the camera permission, or refresh the list and choose again',
@@ -1127,5 +1128,11 @@ export default {
     'model.C': 'Model C',
     'ledger.emptyFiltered': 'No solves match this filter',
     'pro.name': 'Andrew Y. Feng',
+    // 相机规格
+    'format.auto': 'Auto',
+    'format.autoPicked': 'Auto ({shape})',
+    'format.rate': '{shape} · {fps} FPS',
+    'format.square': '{size} square',
+    'format.tall': '{size} portrait',
   }
 }

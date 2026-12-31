@@ -72,6 +72,7 @@ export const stored=Object.freeze({
   'cam.requestDone': '相机申请已完成或已过期',
   'cam.returnTrack': '驱动必须归还所申请的视频轨',
   'cam.oneTrack': '需要一条来自本机相机的视频轨',
+  'cam.mismatch': '规格不符',
   'cam.changed': '设备已变化，请刷新列表并重新选择摄像头。',
   'cam.denied': '没有相机权限，请允许浏览器使用摄像头后重试',
   'cam.notFound': '没有找到可用的摄像头，请检查相机权限，或刷新设备列表重新选择',

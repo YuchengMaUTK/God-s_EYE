@@ -96,6 +96,7 @@
 | 取景（方法） | cube tracking | | framing 是摄影构图 |
 | 几何拟合 | cube fitting | | |
 | 跟踪打乱 | Check as I scramble | | 边打乱边核对 |
+| 竖画面 / 方画面 | portrait / square | | 手机相机的说法 |
 | 诊断包 | diagnostic ZIP；入口 Export diagnostics | | 只写 Export 会被当成导出成绩 |
 
 ## 不翻
