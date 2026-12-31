@@ -1,11 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0.."
-if not exist "dist\GodsEye-Coach.html" (
-  call npm.cmd run build:coach
-  if errorlevel 1 goto :error
-)
-node coach/server.mjs --open
+node coach/launch.mjs
 if errorlevel 1 goto :error
 exit /b 0
 :error

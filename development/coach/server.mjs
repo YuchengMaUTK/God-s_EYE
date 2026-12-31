@@ -30,6 +30,12 @@ export function coachServer({html,key,send}){
       if(!res.destroyed)res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(body))
     }
     if(req.headers.host!==base)return reply(403,{error:'origin'})
+    // A second double-click can check readiness without requesting the
+    // video, embedded models or per-process session metadata again.
+    if(req.method==='HEAD'&&req.url==='/'){
+      res.writeHead(200,{'X-GodsEye-Coach':'ready'})
+      return res.end()
+    }
     if(req.method==='GET'&&req.url==='/'){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':page.length})
       return res.end(page)
