@@ -71,7 +71,11 @@ export function importData(data){
     need(!s.done||play(s.start,s.moves)===home)
     const keys=tracks[s.method].map((_,i)=>i)
     need(num(s.at)<8640000000000000&&keys.includes(s.p))
+    const inferred=s.inferred??[]
+    need(Array.isArray(inferred)&&inferred.length<=s.moves.length)
+    for(const a of inferred)need(Array.isArray(a)&&a.length===2&&num(a[0])>=1&&num(a[1])>=a[0]&&a[1]<=s.moves.length)
     return {...fields(s,['at','time','assists','hints','p']),label:s.label,start:s.start,method:s.method,
+      ...(inferred.length?{inferred:inferred.map(a=>a.slice())}:{}),
       done:!!s.done,closed:!!s.closed,seq:pack(s.moves),
       spent:fields(s.spent,keys),byStep:fields(s.byStep,keys),byHelp:fields(s.byHelp,keys)}
   })

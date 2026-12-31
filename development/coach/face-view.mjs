@@ -1,6 +1,5 @@
 import {names,palette,FACES} from './cube.mjs'
 import {icon,$} from './ui.mjs'
-import {chooseReading} from './vision/face-burst.mjs'
 
 export const steps=at=>'<ol class="captureSteps">'+['拍摄六面','核对颜色','录入状态'].map((s,i)=>
   '<li class="'+(i<at?'past':i===at?'here':'')+'" '+(i===at?'aria-current="step"':'')+'><b>'+
@@ -100,16 +99,11 @@ export function reviewFace({body,shots,index,confirm,review,retake}){
   body.innerHTML=steps(1)+
     '<div class="scanHeading"><h2>核对第 '+(index+1)+' 面 <small> / 6</small></h2><span id="checkedCount">已确认 '+progress+' 面</span></div>'+
     '<div class="facePair"><div><h3>拍摄原图</h3><canvas id="facePhoto" aria-label="这一面的照片"></canvas></div>'+
-    '<div>'+(shot.legacy?'<select id="colourMethod" aria-label="切换取色方式"><option value="native">旧 A · 等比</option><option value="stretch">旧 A · 正方形</option><option value="coach">陪练 · 多帧</option></select>':'<h3>识别颜色</h3>')+'<div id="faceColors" class="faceColors"></div></div></div>'+
+    '<div><h3>陪练识别结果</h3><div id="faceColors" class="faceColors"></div></div></div>'+
     '<div class="correction"><p id="editHelp" role="status"></p><div class="swatchSet" id="facePalette">'+swatches(FACES)+'</div></div>'+
     '<div id="reviewStrip"></div><div class="faceControls"><button class="light" id="retakeFace">'+icon('cam')+'重拍这一面</button>'+
     '<button class="primary" id="approveFace"></button></div>'
   showPhoto($('facePhoto'),shot)
-  if(shot.legacy){
-    const select=$('colourMethod')
-    select.value=shot.mode
-    select.onchange=()=>{chooseReading(shot,select.value);chosen=null;refresh()}
-  }
   function refresh(){
     const unknown=shot.colors.indexOf('-')
     $('faceColors').innerHTML=[...shot.colors].map((f,i)=>'<button type="button" data-square="'+i+'" aria-pressed="'+
@@ -117,7 +111,6 @@ export function reviewFace({body,shots,index,confirm,review,retake}){
       '" style="'+tile(f)+'">'+(names[f]||'？')+'</button>').join('')
     $('checkedCount').textContent='已确认 '+shots.filter(s=>s.confirmed).length+' 面'
     $('editHelp').textContent=chosen!=null?'第 '+(1+Math.floor(chosen/3))+' 行 · 第 '+(chosen%3+1)+' 列，请选实际颜色':
-      shot.legacy&&!shot.legacy.score&&shot.mode!=='coach'?'旧分割没找到魔方，可切换陪练多帧或手动补色。':
       unknown>=0?'请点带问号的格子，补上实际颜色':'和照片一样就确认。改色时先点格子，再点颜色。'
     $('facePalette').querySelectorAll('button').forEach(b=>{
       b.disabled=chosen==null
@@ -139,7 +132,7 @@ export function reviewFace({body,shots,index,confirm,review,retake}){
     const b=e.target.closest('[data-paint]')
     if(!b||chosen==null)return
     const f=b.dataset.paint
-    if(shot.legacy)(shot.edits??={})[chosen]=f
+    ;(shot.edits??={})[chosen]=f
     if(shot.colors[chosen]!==f){
       shot.colors=shot.colors.slice(0,chosen)+f+shot.colors.slice(chosen+1)
       shot.confirmed=false

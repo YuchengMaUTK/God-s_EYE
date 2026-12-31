@@ -15,7 +15,8 @@ function historyItem(x){
   const detail=tracks[x.method].map((p,j)=>(x.byStep[j]||x.spent[j]||x.byHelp[j])?
     '<span>'+p.label+'</span><b>'+time(x.spent[j]||0)+'</b><b>'+(x.byStep[j]||0)+' 步</b><b>示范 '+(x.byHelp[j]||0)+' 次</b>':'').join('')
   return '<details class="session"><summary><div><b>'+safe(x.label)+'</b><small>'+at+' · '+(x.done?'已复原':x.closed?'已结束':'未完成')+'</small></div><span>'+time(x.time)+' · '+x.seq.length+' 步</span>'+icon('down')+'</summary>'+
-    '<section><small>'+courseNames[x.method]+'</small><div class="spent">'+detail+'</div><small>跟练代转 '+x.assists+' 步</small><p class="mono">'+(unpack(x.seq).map(fmt).join(' ')||'还没有转动')+'</p></section></details>'
+    '<section><small>'+courseNames[x.method]+'</small><div class="spent">'+detail+'</div><small>跟练代转 '+x.assists+' 步</small><p class="mono">'+(unpack(x.seq).map(fmt).join(' ')||'还没有转动')+'</p>'+
+    (x.inferred?.length?'<small>第 '+safe(x.inferred.map(([a,b])=>a===b?a:a+'–'+b).join('、'))+' 步为重新对齐时推算的等效转动，实际顺序可能不同。</small>':'')+'</section></details>'
 }
 function breakdown(stages){
   const rows=stages.map((route,c)=>route.map(a=>({...a,method:c?'CFOP':'层先'}))).flat().filter(a=>a.time||a.turns||a.hints)

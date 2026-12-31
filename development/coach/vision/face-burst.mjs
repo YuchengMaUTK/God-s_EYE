@@ -1,7 +1,7 @@
 // Work on a short window for the *current* countdown only. All positions are
 // normalised coordinates in the original video, with no digital mirroring.
 import {FACES,names} from '../cube.mjs'
-import {calibrated,describe,warmPair} from './evidence.mjs'
+import {calibrated,describe,warmPair,warmHue} from './evidence.mjs'
 import {rotateFace} from './face-order.mjs'
 
 const median=a=>a.sort((a,b)=>a-b)[a.length>>1]
@@ -63,6 +63,18 @@ function combine(rows,i){
 function centreOf(cell){
   const {best,conf}=describe(cell.p)
   return conf>.4?best:null
+}
+
+function warmReference(shots,more=[]){
+  const cells=shots.flatMap(s=>s.cells).concat(more)
+  return warmPair(cells.filter(c=>c.samples?.length>1).map(c=>c.samples))
+}
+function readCentre(cells,previous){
+  const c=cells[4]
+  if(c.p[1]+c.p[4]<=.6)return centreOf(c)
+  const refs=Array(6).fill(null)
+  refs.warm=warmReference(previous,cells)
+  return centreOf({p:calibrated(c.p,c.rgb,refs)})
 }
 
 // A colour collision does not establish that two photographs show the same
@@ -140,7 +152,12 @@ export class FaceBurst{
     return this.recent.filter(f=>steady(last,f))
   }
   get centre(){
-    return this.ready?centreOf(combine(this.steadyRows,4)):null
+    return this.preview([])
+  }
+  preview(previous){
+    if(!this.ready)return null
+    const rows=this.steadyRows
+    return readCentre(rows[0].cells.map((_,i)=>combine(rows,i)),previous)
   }
   finish(now,previous,expected){
     const last=this.recent.at(-1)
@@ -149,8 +166,9 @@ export class FaceBurst{
     const best=rows.filter(f=>f.photo).sort((a,b)=>b.quality-a.quality)[0]
     if(!best||rows.length<2||last.time-rows[0].time<75)return {error:'请保持不动，等镜头对焦'}
     const cells=best.cells.map((cell,i)=>({...combine(rows,i),w:cell.w}))
-    const slot=centreOf(cells[4])
-    const shot={cells,slot,photo:best.photo,colors:codeOf(cells),confirmed:false}
+    const slot=readCentre(cells,previous.filter(Boolean))
+    const colors=cells.map((c,i)=>i===4?slot||'-':colour(c)).join('')
+    const shot={cells,slot,photo:best.photo,colors,confirmed:false}
     if(best.captureId!=null)shot.captureId=best.captureId
     const verdict=inspectFace(shot,slot,previous,expected)
     if(verdict.conflict)return {...verdict,candidate:shot}
@@ -163,21 +181,37 @@ export class FaceBurst{
 // changes the user's nine colours, never the pixels and never another photo.
 export function faceReference(shots){
   const refs=Array(6).fill(null)
+  const centersWarm={}
   const centers=shots.map(s=>s.colors[4])
   for(const shot of shots){
     const c=shot.colors[4],index=FACES.indexOf(c)
     if(centers.indexOf(c)!==centers.lastIndexOf(c)||index<0)continue
     const rgb=shot.cells[4].rgb
     if(Math.max(...rgb)>=42)refs[index]=feature(rgb)
+    if(shot.slot&&('RL'.includes(c)))centersWarm[c]=warmHue(rgb)
   }
-  const rows=shots.flatMap(s=>s.cells).map(v=>v.samples||[v])
-  refs.warm=warmPair(rows)
+  refs.warm=warmReference(shots)
+  // A matched red/orange pair of centres also gives us a local reference
+  // when too few other warm stickers survived glare or low exposure.
+  if(!refs.warm&&centersWarm.R!=null&&centersWarm.L!=null&&centersWarm.L-centersWarm.R>=.16)
+    refs.warm=[centersWarm.R,centersWarm.L]
+  // On entering live practice, learn from the colours the user has actually
+  // approved, including non-centres, instead of another vote of the network.
+  const observed={R:[],L:[]}
+  for(const shot of shots)for(let i=0;i<9;i++){
+    const f=shot.colors[i]
+    if(!observed[f]||!(shot.confirmed||shot.edits?.[i]===f))continue
+    const x=warmHue(shot.cells[i].rgb)
+    if(x!=null)observed[f].push(x)
+  }
+  if(observed.R.length&&observed.L.length){
+    const a=median(observed.R),b=median(observed.L)
+    if(b-a>=.12)refs.warm=[a,b]
+  }
   return refs
 }
 
 export function classifyBatch(shots){
-  // The optional multi-frame reading has its own references. An abstention
-  // from the old model must not change its independent comparison.
   const palette=faceReference(shots)
   for(const shot of shots){
     if(shot.checked)continue
@@ -188,10 +222,6 @@ export function classifyBatch(shots){
       return conf>.4?best:'-'
     }).join('')
     shot.checked=true
-    if(shot.legacy){
-      shot.coach=shot.colors
-      chooseReading(shot,'native')
-    }
   }
 }
 

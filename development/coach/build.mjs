@@ -6,11 +6,14 @@ import {generate} from '../tools/catalog.mjs'
 import {bundle} from '../tools/bundle.mjs'
 import {root,lock,check,pack,jsonScript} from '../tools/assets.mjs'
 import {home,play,list} from './cube.mjs'
+if(process.argv.includes('--legacy'))throw Error('智能陪练已统一为多帧取色。请去掉 --legacy 后再构建。')
 process.chdir(root)
 generate()
 // Git may check out HTML, styles and notices with CRLF on Windows. Keep the
 // bundled page identical across checkouts, without transforming binary assets.
 const text=p=>read(p,'utf8').replace(/\r\n/g,'\n'),base=p=>read(p).toString('base64')
+// A.onnx is the production sticker detector used by Observer. The separate
+// colour and segmentation models are not part of the coaching application.
 const runtime=['ort.js','runtime.mjs','runtime.wasm','A.onnx','engine.wasm','bank.dat']
 let source
 function asset(name){
@@ -28,17 +31,6 @@ function asset(name){
 }
 const files={}
 for(const f of runtime.slice(1))files[f]=pack(asset(f))
-const legacy=process.argv.includes('--legacy')||(!process.argv.includes('--coach-only')&&
-  ['legacy-colour','legacy-seg'].every(k=>existsSync('assets/coach/'+k+'.onnx')))
-if(legacy){
-  const frozen={
-    'legacy-colour.onnx':{size:33667,sha256:'9419e47c2708721f4e5e0adb2130894d17ab007f046aa6c9b417edecf423fd96'},
-    'legacy-seg.onnx':{size:11466665,sha256:'510be24a2856a56ea7bdc3bb98482af0ed07c8810b70489a9ae05c26527846df'}
-  }
-  for(const [name,meta] of Object.entries(frozen)){
-    files[name]=pack(check(name,read('assets/coach/'+name),meta))
-  }
-}
 const worker=textWorker()
 async function textWorker(){return asset('ort.js').toString('utf8')+'\n'+await bundle('coach/vision/worker.mjs')}
 const demoDir='assets/coach/'
@@ -75,6 +67,6 @@ const html=text('coach/page.html').replace('/*STYLE*/',()=>['base','overlays','r
  .replace('/*BUNDLE*/',()=>app.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 if((html.match(/<script\b/gi)||[]).length!==4||(html.match(/<\/script>/gi)||[]).length!==4)throw Error('页面打包出错')
 mkdirSync('dist',{recursive:true})
-const path='dist/GodsEye-Coach'+(process.argv.includes('--legacy')?'-legacy':'')+(process.argv.includes('--no-demo')?'-standalone':'')+'.html'
+const path='dist/GodsEye-Coach'+(process.argv.includes('--no-demo')?'-standalone':'')+'.html'
 writeFileSync(path,html)
 console.log(path,Buffer.byteLength(html),real?'含本地示例':'仅陪练')

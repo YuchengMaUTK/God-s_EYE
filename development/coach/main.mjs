@@ -285,11 +285,12 @@ function applyMove(m,type,finish){
     doneNote=setTimeout(()=>summary(true),450)
   }
 }
-function cameraMoves(moves,next){
+function cameraMoves(moves,next,recovered){
   if(!live()||locked||record()?.done)return false
   if(play(s,moves)!==next)throw Error('画面与当前练习不同步，请重扫。')
   const modal=$('dialog')
   if(modal.open&&modal.matches('.demo,.placement,.inspect,.summary'))close()
+  if(recovered&&record())(record().inferred??=[]).push([steps.length+1,steps.length+moves.length])
   moves.forEach((m,i)=>applyMove(m,'camera',i===moves.length-1))
   return live()
 }

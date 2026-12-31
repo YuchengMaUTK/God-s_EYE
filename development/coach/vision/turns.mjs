@@ -1,9 +1,10 @@
 import {FACES,play} from '../cube.mjs'
 import {rectify,scoredViews} from './evidence.mjs'
+import {moves,Recovery} from './recovery.mjs'
+export {moves}
 
 // Camera path is causal. The hidden state is the last confirmed cube in fixed
 // center colors. No supplied solve, recommended move, final state or timers.
-export const moves=Array.from(FACES,f=>[f,f+"'",f+'2']).flat()
 function branch(s,path){
   const state=play(s,path)
   return {state,path,labels:Uint8Array.from(state,c=>FACES.indexOf(c))}
@@ -15,11 +16,12 @@ function prepare(frame,ref,prev){
   const views=scoredViews(frame,points,prev)
   const cells=points.filter(p=>p.i%9!==4)
   const mass=cells.reduce((a,b)=>a+b.w,0)
-  return {cells,views,mass}
+  const ceiling=cells.reduce((a,b)=>a+b.w*sharp(b.p),0)
+  return {cells,views,mass,ceiling}
 }
 // Keep every possible orientation through the sticker comparison. Let visible
 // non-center stickers override a bad center, without observing a hidden face.
-function rank(pool,{cells,views,mass}){
+function rank(pool,{cells,views,mass,ceiling}){
   for(const node of pool){
     const labels=node.labels
     node.score=-Infinity
@@ -32,7 +34,7 @@ function rank(pool,{cells,views,mass}){
       }
       const score=hits+.47*view.score
       if(score>node.score){
-        node.score=score;node.view=view;node.fraction=hits/mass
+        node.score=score;node.view=view;node.fraction=hits/mass;node.agreement=hits/ceiling
       }
     }
   }
@@ -49,6 +51,22 @@ function contrast(node,other,cells){
   return {gain:gained-lost,votes,aligned}
 }
 const beats=(a,b,by)=>a.score-b.score>by
+// An exact match to many moderately confident observations can be stronger
+// than a few saturated predictions. Keep the absolute contrast checks too.
+function disagrees(node,data){
+  if(node.view.good<2)return false
+  let reliable=0,wrong=0
+  for(const {i,p,w,d=0} of data.cells){
+    if(w<.42||d>.14||sharp(p)<.81)continue
+    reliable++
+    if(p[node.labels[node.view.ids[i]]]<.10)wrong++
+  }
+  // A partial one-turn explanation after a gap can otherwise be committed
+  // and become a false baseline for all subsequent views.
+  return wrong>=3&&wrong*8>=reliable
+}
+const matches=(node,data,threshold)=>!disagrees(node,data)&&(node.fraction>threshold||
+  data.mass>=6.4&&node.view.good>=2&&node.fraction>.58&&node.agreement>.965)
 export class TurnTracker{
   last=-Infinity
   count=0
@@ -61,12 +79,14 @@ export class TurnTracker{
     this.state=s
     this.pool=[branch(s,[]),...moves.map(m=>branch(s,[m]))]
     this.pairs=null
+    this.recovery=null
     this.pending=null
     this.since=null
     this.clearAt=new Float64Array(54).fill(-Infinity)
     this.trace=null
   }
   gap(){
+    this.recovery=null
     this.prev=null;this.pending=null;this.since=null;this.initialView=null
     this.clearAt.fill(-Infinity);this.trace=null
   }
@@ -103,24 +123,28 @@ export class TurnTracker{
     const out=(status,actions=[])=>({status,actions,state:this.state})
     if(!Number.isFinite(t)||t<=this.last)return out('stale')
     if(this.initialView){this.prev={r:this.initialView,t:t-.10};this.initialView=null}
-    if(Number.isFinite(this.last)&&t-this.last>.55)this.gap()
+    const interval=t-this.last
+    if(Number.isFinite(this.last)&&interval>1.2)this.gap()
     this.last=t
-    if(this.pending&&t-this.pending.last>.24)this.pending=null
+    // Two consecutive good pictures can arrive more than 240 ms apart on
+    // a slower device. Distinguish this from a run of intervening bad frames.
+    if(this.pending&&t-this.pending.last>Math.max(.24,interval+.025))this.pending=null
     if(!frame.r||!frame.points?.length)return out('lost')
     const data=prepare(frame,this.reference,this.prev)
     if(data.mass<2.35||data.cells.length<4)return out('limited')
     const all=rank(this.pool,data),idle=this.pool[0],lead=all[0]
     let chosen=null
-    const corroborated=this.sparse(lead,idle,all[1],data,t)
+    const corroborated=!disagrees(lead,data)&&this.sparse(lead,idle,all[1],data,t)
     if(corroborated)chosen=lead
-    if(lead!==idle&&lead.fraction>.735&&beats(lead,idle,1.00)&&beats(lead,all[1],.56)){
+    if(lead!==idle&&matches(lead,data,.735)&&beats(lead,idle,1.00)&&beats(lead,all[1],.56)){
       const evidence=contrast(lead,idle,data.cells)
       if(evidence.gain>1&&evidence.votes>=2&&data.mass>=3.15)chosen=lead
     }
-    if(!chosen&&idle.fraction>.72&&!beats(lead,idle,.46)){
+    if(!chosen&&matches(idle,data,.72)&&!beats(lead,idle,.46)){
       if(idle.fraction>.8||idle===lead){
         this.prev={r:idle.view.r,t}
         this.since=null
+        this.recovery=null
         if(idle===lead&&idle.fraction>.84){
           this.pending=null
           for(const {i,w,p,d=0} of data.cells){
@@ -135,17 +159,26 @@ export class TurnTracker{
     // A short obstruction may hide one whole move. A two-move catch-up must
     // beat *every* one-move explanation and both constituent turns must matter.
     // Do not manufacture the order of two commuting moves.
-    if(!chosen&&t-this.since>=.11&&lead.fraction<.82&&data.mass>=6.4){
+    if(!chosen&&t-this.since>=.11&&(lead.fraction<.82||disagrees(lead,data))&&data.mass>=6.4){
       this.pairs??=moves.flatMap(a=>moves.filter(b=>a[0]!==b[0]).map(b=>branch(this.state,[a,b])))
       const [pair,second]=rank(this.pairs,data)
-      if(pair.fraction>.865&&beats(pair,lead,1.47)&&beats(pair,second,1.04)&&
+      if(matches(pair,data,.865)&&beats(pair,lead,1.47)&&beats(pair,second,1.04)&&
          pair.path.every(m=>contrast(pair,this.pool[1+moves.indexOf(m)],data.cells).gain>1.42)){
         chosen=pair
       }
     }
     if(!chosen){
       if(lead.fraction>.69&&lead.view.good>0&&lead.view.distance!=null&&lead.view.distance<.55)this.prev={r:lead.view.r,t}
-      return out(t-this.since>1.1?'unsure':'moving')
+      const elapsed=t-this.since
+      this.recovery??=new Recovery()
+      const hit=this.recovery.observe(data,t,idle.labels,elapsed>=.6)
+      if(hit){
+        this.prev={r:hit.view.r,t}
+        this.count+=hit.path.length
+        this.setState(play(this.state,hit.path))
+        return {...out('commit',hit.path),recovered:true}
+      }
+      return {...out(elapsed>1.1?'unsure':'moving'),elapsed,anchored:this.recovery.anchored,seen:this.recovery.count}
     }
     // Check spatial support before updating. Two successive quarters and one
     // half turn are equivalent. Do not wait for a potential second quarter.

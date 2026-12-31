@@ -101,8 +101,6 @@
 .shotTiles i{display:block;width:100%;height:100%;max-width:none;min-height:0;background:var(--tile);border-radius:1.5px}
 .facePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(15px,3.5vw,46px);margin:0 auto;width:min(100%,calc(clamp(188px,29dvh,274px)*2 + clamp(15px,3.5vw,46px)))}
 .facePair h3{color:#45607c;text-align:center;margin:0 0 8px;font-size:14px}
-#colourMethod{display:block;margin:0 auto 5px;padding:1px 7px;background:#eff4ff;color:#24447a;border:1px solid #c3d5f2;border-radius:7px;max-width:100%;font-family:inherit;font-size:14px;font-weight:600}
-@media(max-height:540px) and (orientation:landscape){.facePair:has(#colourMethod){max-width:min(100%,61dvh)}}
 #facePhoto,.faceColors{display:grid;width:100%;aspect-ratio:1;border-radius:13px;background:#223248}
 .faceColors{grid-template-columns:repeat(3,1fr);gap:3px;padding:4px}
 .faceColors button{background:var(--tile);color:var(--text);font-size:clamp(14px,2.1vh,17px);border-radius:8px;font-weight:600;position:relative}
@@ -140,7 +138,9 @@
 .scene[data-source=live] .float{bottom:73px;max-height:calc(100% - 138px)}
 .scene.guided[data-source=live] .float{bottom:109px;max-height:calc(100% - 176px)}
 #trackPanel{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#trackPanel .glass{display:flex;align-items:center}
+#trackPanel .glass{display:flex;align-items:center;min-height:35px;height:auto;padding-top:5px;padding-bottom:5px}
+#trackPanel .trackRead{flex-wrap:wrap;min-width:0}
+#trackStatus{flex:1;min-width:7em}
 #trackPanel [data-kind=warning] .lamp{background:#ffbd69}
 #trackPanel [data-kind=wait] .lamp{background:#b9ccfc}
 #justTurned:not(:empty){font:600 17px var(--number);color:#8af5dc;padding:0 2px 0 10px;border-left:1px solid #ffffff4a}

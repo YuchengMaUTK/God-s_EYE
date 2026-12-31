@@ -23,6 +23,12 @@ test('Local date boundary, active days, pending replay, profile goal and level',
   assert.equal(q.stages[1][0].turns,0)
   assert.deepEqual(identity({name:5,level:-1,goal:Infinity}),{name:'',level:0,goal:10})
 })
+test('Equivalent recovery ranges survive a profile export and cannot exceed the recorded moves',()=>{
+  const s={at:1700000000000,start:home,p:0,label:'实拍',moves:['R','F','L','U'],method:0,inferred:[[2,4]]}
+  const doc=importData({version:2,sessions:[s],days:{}})
+  assert.deepEqual(importData(exportData(doc)).sessions[0].inferred,[[2,4]])
+  assert.throws(()=>importData({version:2,sessions:[{...s,inferred:[[2,5]]}],days:{}}))
+})
 test('Import old format, reject invalid moves, impossible completion, bad dates and corrupted data',()=>{
   const old={version:1,sessions:[{at:1700000000000,start:home,p:0,label:'实拍',moves:["F'"],method:0}],days:{}}
   const doc=importData(old)

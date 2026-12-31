@@ -8,7 +8,6 @@ export class Vision {
     if(this.#pending)return this.#pending
     if(!globalThis.Worker||!globalThis.OffscreenCanvas||!globalThis.createImageBitmap)throw Error('相机识别需要新版 Chrome 或 Edge。')
     const {files,worker}=JSON.parse(document.getElementById('visionData').textContent)
-    this.legacy=Boolean(files['legacy-colour.onnx']&&files['legacy-seg.onnx'])
     const url=URL.createObjectURL(new Blob([worker],{type:'text/javascript'}))
     try{this.#worker=new Worker(url,{name:'GodsEye live'})}
     finally{URL.revokeObjectURL(url)}
@@ -26,20 +25,17 @@ export class Vision {
     if(!this.#worker)return Promise.reject(Error('相机已关闭。'))
     const id=++this.#seq
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>this.close('相机识别超时，请重新开始。'),['boot','colour'].includes(item.type)?45000:9000)
+      const timer=setTimeout(()=>this.close('相机识别超时，请重新开始。'),item.type==='boot'?45000:9000)
       this.#waiting.set(id,{resolve,reject,timer})
       try{this.#worker.postMessage({...item,id},transfer)}
       catch(err){clearTimeout(timer);this.#waiting.delete(id);reject(err)}
     })
   }
   reset(){return this.#call({type:'reset'})}
-  keep(captureId){return this.#call({type:'keep',captureId})}
-  readKept({image,grid}){return this.#call({type:'colour',image,grid},[image])}
-  recolour(captureId){return this.#call({type:'colour',captureId})}
   async read(video,t,type='read'){
     const image=await createImageBitmap(video)
     if(!this.#worker){image.close();throw Error('相机已关闭。')}
-    return this.#call({type:this.legacy&&type==='photo'?'hold':type,image,t},[image])
+    return this.#call({type,image,t},[image])
   }
   close(message='相机已关闭。'){
     for(const r of this.#waiting.values()){clearTimeout(r.timer);r.reject(Error(message))}

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {FACES,home,play,list,checkState} from '../cube.mjs'
 import {assemble,rotateFace,splitFaces,nextNeighbour} from '../vision/face-order.mjs'
-import {FaceBurst,duplicate,classifyBatch,centreVote,faceReference,resolvePair,inspectFace,chooseReading} from '../vision/face-burst.mjs'
+import {FaceBurst,duplicate,classifyBatch,centreVote,faceReference,resolvePair,inspectFace} from '../vision/face-burst.mjs'
+import {calibrated,warmPair} from '../vision/evidence.mjs'
 import {supportedState} from '../vision/face-match.mjs'
 import {frames} from '../vision/evidence.mjs'
 
@@ -133,7 +134,7 @@ test('One occupied centre and a different pattern trigger a comparison without f
   assert.equal(unknown.centre,null)
   assert.match(unknown.finish(140,[]).error,/没看清中心色/)
 })
-test('A corrected red or orange centre stays corrected in all readers and rotated duplicate checks',()=>{
+test('A corrected red or orange centre stays corrected in batch reading and rotated duplicate checks',()=>{
   const make=colors=>({slot:colors[4],colors,cells:shotCells(colors)})
   for(const occupied of ['L','R','B']){
     const free=occupied==='L'?'R':occupied==='R'?'L':'F'
@@ -148,13 +149,8 @@ test('A corrected red or orange centre stays corrected in all readers and rotate
       const identical=make(rotateFace(fixed.colors.replace(free,occupied)))
       assert.equal(inspectFace(identical,occupied,[prior,current]).conflict,fixed)
       assert.equal(inspectFace(identical,occupied,[prior,current]).repeat,true)
-      const raw=Array.from('LLLLLLLLL',colour=>({colour}))
-      fixed.legacy={native:raw,stretch:raw}
       classifyBatch([prior,current])
-      for(const mode of ['coach','stretch','native']){
-        chooseReading(fixed,mode)
-        assert.equal(fixed.colors[4],free)
-      }
+      assert.equal(fixed.colors[4],free)
     }
   }
 })
@@ -197,4 +193,29 @@ test('The two warm colours use separate samples and never train on a single fram
   const [red,orange]=faceReference(fromCamera).warm
   assert(red<.1&&orange>.4)
   assert(!('photo' in fromCamera[0].cells[0].samples[0]))
+})
+test('Warm references need two populations. Reviewed stickers separate red and orange in this light',()=>{
+  const red=[134,49,22],orange=[130,79,27]
+  const warm=(rgb,p=labels('L'))=>({rgb,p,w:.9})
+  assert(!warmPair([red,red,red,red,red].map(rgb=>[warm(rgb)])))
+  const pair=warmPair([red,red,orange,orange].map(rgb=>[warm(rgb)]))
+  assert(pair&&pair[0]<pair[1])
+  const shots=['R','L'].map(f=>({colors:f.repeat(9),confirmed:true,
+    cells:Array.from({length:9},()=>warm(f==='R'?red:orange))}))
+  const refs=faceReference(shots)
+  assert(calibrated(labels('L'),red,refs)[1]>.8)
+  assert(calibrated(labels('R'),orange,refs)[4]>.8)
+  assert.equal(calibrated(labels('U'),red,refs)[0],1)
+  const scanned=shots.map(s=>({...s,slot:s.colors[4],confirmed:false}))
+  assert.deepEqual(faceReference(scanned).warm,refs.warm)
+  classifyBatch(scanned)
+  assert.equal(scanned[0].colors,'RRRRRRRRR')
+  assert.equal(scanned[1].colors,'LLLLLLLLL')
+  const burst=new FaceBurst()
+  const cells=shotCells('RLLRRUFFF')
+  for(let i=0;i<5;i++)cells[i]=warm([1,2].includes(i)?orange:red)
+  const grid=Array.from({length:16},(_,i)=>[i%4/4,Math.floor(i/4)/4])
+  for(const t of [10,110,210])burst.add({cells,grid,photo:{},quality:9},t)
+  assert.equal(burst.preview([]),'R')
+  assert.equal(burst.finish(250,[]).shot.slot,'R')
 })

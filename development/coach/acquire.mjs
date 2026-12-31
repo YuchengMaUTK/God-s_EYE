@@ -15,13 +15,9 @@ export function cameraStage({body,nav,start}){
   let stream,vision,stopWatch,closed=false,handoff=false,revision=0,delay,tick
   let shots=[],paused=false,phase='intro',target=0
   let pendingPair=null
-  function releasePair(){
-    pendingPair?.current.source?.image.close()
-    pendingPair=null
-  }
   const clear=()=>{
     ++revision
-    releasePair()
+    pendingPair=null
     stopWatch?.();stopWatch=null
     clearTimeout(delay);cancelAnimationFrame(tick)
   }
@@ -31,7 +27,6 @@ export function cameraStage({body,nav,start}){
     window.removeEventListener('pagehide',dispose)
     document.removeEventListener('visibilitychange',background)
     if(!handoff){vision?.close();closeTracks(stream)}
-    for(const shot of shots)shot.source?.image.close()
     shots=[]
     body.replaceChildren()
   }
@@ -97,7 +92,7 @@ export function cameraStage({body,nav,start}){
     if(!healthy(stream))return connect(index)
     const rev=change('capture'),replacing=shots.length===6
     target=index;paused=false
-    let deadline=0,burst,round=0,feedback=0,pending=null,checkingColour=false,warning='',compareHint=''
+    let deadline=0,burst,round=0,feedback=0,pending=null,warning='',compareHint=''
     const others=()=>shots.filter((s,i)=>i!==target)
     const missing=()=>Array.from(slotOrder).filter(f=>!others().some(s=>s.colors[4]===f))
     const expected=()=>replacing&&missing().length===1?missing()[0]:null
@@ -149,7 +144,8 @@ export function cameraStage({body,nav,start}){
     }
     function resetTimer(now){
       warning='';compareHint='';highlight(null)
-      burst=new FaceBurst(vision.legacy);round++;deadline=now+seconds*1000
+      // Allow a slow camera to finish the exposure taken before the shutter.
+      burst=new FaceBurst(true);round++;deadline=now+seconds*1000
       $('shotCountdown').textContent=seconds
       panel.style.setProperty('--remaining','100%')
     }
@@ -158,7 +154,7 @@ export function cameraStage({body,nav,start}){
       $('captureHelp').hidden=visible
     }
     function compare(){
-      if(!pendingPair||checkingColour||phase!=='capture'||!alive())return
+      if(!pendingPair||phase!=='capture'||!alive())return
       const {prior,current}=pendingPair
       stopWatch?.();stopWatch=null
       cancelAnimationFrame(tick);clearTimeout(delay);round++
@@ -169,8 +165,7 @@ export function cameraStage({body,nav,start}){
       function finish(side,f){
         if(!alive()||phase!=='compare'||!pendingPair)return
         if(side&&!resolvePair(prior,current,missing(),side,f,replacing))return
-        if(side)pendingPair=null
-        else releasePair()
+        pendingPair=null
         const root=$('pairView')
         root.hidden=true;root.replaceChildren();root.onclick=null
         $('liveCapture').hidden=false
@@ -183,27 +178,12 @@ export function cameraStage({body,nav,start}){
       compareCentres({root:$('pairView'),prior,current,free:missing(),replacing,choose:finish,cancel:()=>finish()})
     }
     $('compareLast').onclick=compare
-    async function advance(now){
-      releasePair();showChoice(false)
+    function advance(now){
+      pendingPair=null;showChoice(false)
       // Judge freshness at shutter time. Do not use a late image taken after
       // the signal, or old data after a long stall.
       const result=burst.finish(now-deadline<burst.waitMs+60?deadline:now,shots.map((s,i)=>i===target?null:s),expected())
       const photo=result.shot??result.candidate
-      if(photo?.captureId!=null){
-        const seq=++round
-        checkingColour=true
-        badge.textContent='画面已锁定'
-        status('wait','正在保存这一面','看到绿色对勾后再换面。')
-        $('shotCountdown').innerHTML=icon('focus')
-        try{
-          photo.source=await vision.keep(photo.captureId)
-        }catch(e){
-          if(alive()&&seq===round)failure(e.message)
-          return false
-        }finally{checkingColour=false}
-        if(!alive()||paused||seq!==round){photo.source.image.close();return false}
-        now=performance.now()
-      }
       resetTimer(now)
       badge.classList.remove('goodFace')
       if(result.conflict){
@@ -220,7 +200,7 @@ export function cameraStage({body,nav,start}){
       }
       return accept(photo,now)
     }
-    async function accept(photo,now){
+    function accept(photo,now){
       const old=target
       badge.textContent=shots.length===5||replacing?'拍摄完成':'请换一面'
       shots[old]=photo
@@ -234,28 +214,12 @@ export function cameraStage({body,nav,start}){
         $('pauseShot').disabled=true
         if($('cancelShot'))$('cancelShot').disabled=true
         $('shotCountdown').innerHTML=icon('check')
-        // Keep just one full-resolution frame per accepted face. Run legacy
-        // segmentation and colour only when it cannot delay the next shutter.
-        for(const [i,shot] of shots.entries()){
-          if(!shot.source)continue
-          const source=shot.source
-          delete shot.source
-          try{
-            if(vision){
-              status('ok','六面已拍齐','旧 A 正在读取第 '+(i+1)+' 面的颜色，可以放下魔方。')
-              shot.legacy=await vision.readKept(source)
-            }
-          }catch(err){
-            console.warn('旧 A 取色失败，保留陪练模型的读数',err.message)
-          }finally{source.image.close()}
-          if(!alive())return false
-        }
         classifyBatch(shots)
         status('ok','六面已拍齐','接下来请逐面核对颜色。')
         delay=setTimeout(()=>{if(alive())review(replacing?old:0)},1000)
       }else feedback=now+1190
     }
-    async function frame(now){
+    function frame(now){
       if(!alive()||paused||phase!=='capture')return
       // A slow device can still be reading the last frame at the signal.
       // Wait only for a frame captured before the countdown expired.
@@ -265,7 +229,7 @@ export function cameraStage({body,nav,start}){
         return
       }
       if(now>=deadline){
-        if(await advance(now)===false||!alive()||paused||phase!=='capture')return
+        if(advance(now)===false||!alive()||paused||phase!=='capture')return
         now=performance.now()
       }
       if(feedback&&now>=feedback){feedback=0;readyNote()}
@@ -281,7 +245,6 @@ export function cameraStage({body,nav,start}){
       $('shotCountdown').innerHTML=icon('focus')
       status('wait','相机准备中','看到数字 '+seconds+' 后开始倒数。')
       const reader={read:async(v,t)=>{
-        if(checkingColour)return {seq:-1}
         const at=performance.now(),seq=round
         const token=pending={at,seq}
         try{
@@ -298,7 +261,7 @@ export function cameraStage({body,nav,start}){
           tick=requestAnimationFrame(frame)
         }
         burst.add(face,at)
-        const centre=burst.centre
+        const centre=burst.preview(others())
         const verdict=burst.ready?inspectFace(face,centre,others(),expected()):{}
         const problem=verdict.error||''
         const hint=verdict.conflict&&!problem?names[centre]+'色中心待核对':''
@@ -322,7 +285,7 @@ export function cameraStage({body,nav,start}){
       paused=!paused
       $('pauseShot').innerHTML=paused?icon('play')+'继续':icon('pause')+'暂停'
       if(paused){
-        releasePair();showChoice(false)
+        pendingPair=null;showChoice(false)
         stopWatch?.();cancelAnimationFrame(tick);clearTimeout(delay);round++
         drawOverlay(canvas,video,null,false)
         badge.textContent='已暂停';badge.classList.remove('goodFace')
@@ -334,7 +297,7 @@ export function cameraStage({body,nav,start}){
     if(!replacing)$('captureStrip').onclick=e=>{
       const colour=e.target.closest('button:enabled')?.dataset.centre
       const shot=shots.find(s=>s.colors[4]===colour)
-      if(!shot||phase!=='capture'||checkingColour)return
+      if(!shot||phase!=='capture')return
       if(!paused)$('pauseShot').click()
       $('slotEditor')?.remove()
       const editor=document.createElement('div')
