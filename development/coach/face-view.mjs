@@ -34,6 +34,37 @@ export function showPhoto(canvas,shot){
   canvas.getContext('2d',{alpha:false}).putImageData(shot.photo,0,0)
 }
 
+export function compareCentres({root,prior,current,free,replacing,choose,cancel}){
+  const kept=prior.colors[4]
+  const partner={R:'L',L:'R'}[kept]
+  const quick=free.length===1?free[0]:free.includes(partner)?partner:null
+  const other=free.filter(f=>f!==quick)
+  const title=replacing?'请确认刚拍的中心色':quick?'哪张照片的中心是'+names[quick]+'色？':'请区分这两面的中心色'
+  const note=replacing?'之前的照片会保留。只确认刚拍的这一张。':
+    quick?'点一下对应的照片，另一张保留'+names[kept]+'色中心。':'在其中一张照片下选对中心色，另一张保留'+names[kept]+'色中心。'
+  function card(side,caption){
+    const fixed=replacing&&side==='prior'
+    const photo='<canvas aria-label="'+caption+'"></canvas>'
+    const pick=quick&&!fixed?'<button class="pairPick" data-paint="'+quick+'" style="'+tile(quick)+'">'+photo+
+      '<span><i></i>这张是'+names[quick]+'色中心</span></button>':photo
+    const options='<div class="swatchSet">'+swatches(other.join(''))+'</div>'
+    const alternate=quick?'<details><summary>选择其他颜色</summary>'+options+'</details>':options
+    return '<div data-side="'+side+'"><h3>'+caption+'</h3>'+pick+
+      (fixed?'<p>已拍 · '+names[kept]+'色中心</p>':other.length?alternate:'')+'</div>'
+  }
+  root.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+note+'</p><div class="pairPhotos">'+
+    card('prior','之前拍的')+card('current','刚刚拍的')+'</div>'+
+    '<button class="light" id="discardCandidate">同一面或没看清，放弃新照片</button>'
+  showPhoto(root.querySelector('[data-side=prior] canvas'),prior)
+  showPhoto(root.querySelector('[data-side=current] canvas'),current)
+  root.onclick=e=>{
+    const b=e.target.closest('[data-paint]')
+    if(b)choose(b.closest('[data-side]').dataset.side,b.dataset.paint)
+    else if(e.target.closest('#discardCandidate'))cancel()
+  }
+  root.querySelector('h2').focus({preventScroll:true})
+}
+
 export function drawOverlay(canvas,video,face,stable){
   if(canvas.width!==video.videoWidth||canvas.height!==video.videoHeight){
     canvas.width=video.videoWidth;canvas.height=video.videoHeight

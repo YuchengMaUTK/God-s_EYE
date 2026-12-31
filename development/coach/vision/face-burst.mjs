@@ -65,11 +65,39 @@ function centreOf(cell){
   return conf>.4?best:null
 }
 
-export function checkCentre(centre,previous,expected){
-  if(!centre)return '没看清中心色，请露出中心并保持不动'
-  if(previous.some(s=>s?.colors?.[4]===centre))return names[centre]+'色中心已拍过，请换一面'
-  if(expected&&centre!==expected)return '请展示'+names[expected]+'色中心的那一面'
-  return ''
+// A colour collision does not establish that two photographs show the same
+// face. Match the whole pattern first, accounting for quarter turns and any
+// prior manual correction of the centre.
+export function inspectFace(face,centre,previous,expected){
+  if(!centre)return {error:'没看清中心色，请露出中心并保持不动'}
+  const same=previous.find(s=>s&&duplicate(face,s))
+  if(same){
+    const label=same.colors?.[4]
+    return {repeat:true,conflict:same,error:label?names[label]+'色中心已拍过，请换一面':'这一面重复了，请换一面'}
+  }
+  const conflict=previous.find(s=>s?.colors?.[4]===centre)
+  if(conflict)return {conflict}
+  if(expected&&centre!==expected)return {error:'请展示'+names[expected]+'色中心的那一面'}
+  return {}
+}
+
+export function setCentre(shot,f){
+  if(shot.colors[4]!==f)shot.confirmed=false
+  shot.slot=f
+  ;(shot.edits??={})[4]=f
+  shot.colors=shot.colors.slice(0,4)+f+shot.colors.slice(5)
+}
+
+// Both identities must remain distinct and unoccupied. Only an explicit
+// choice can move an earlier shot; retaking a face never changes another.
+export function resolvePair(prior,current,free,side,f,replacing=false){
+  if(!free.includes(f)||!['prior','current'].includes(side))return false
+  if(replacing&&side==='prior')return false
+  const kept=prior.colors[4]
+  if(!FACES.includes(kept)||f===kept)return false
+  if(side==='prior')setCentre(prior,f)
+  setCentre(current,side==='current'?f:kept)
+  return true
 }
 
 function steady(a,b){
@@ -122,12 +150,11 @@ export class FaceBurst{
     if(!best||rows.length<2||last.time-rows[0].time<75)return {error:'请保持不动，等镜头对焦'}
     const cells=best.cells.map((cell,i)=>({...combine(rows,i),w:cell.w}))
     const slot=centreOf(cells[4])
-    const error=checkCentre(slot,previous,expected)
-    if(error)return {error,repeat:!!slot&&previous.some(s=>s?.colors?.[4]===slot)}
     const shot={cells,slot,photo:best.photo,colors:codeOf(cells),confirmed:false}
     if(best.captureId!=null)shot.captureId=best.captureId
-    const index=previous.findIndex(other=>other&&duplicate(shot,other))
-    if(index>=0)return {error:'和第 '+(index+1)+' 面重复了，请换一个中心颜色',repeat:true}
+    const verdict=inspectFace(shot,slot,previous,expected)
+    if(verdict.conflict)return {...verdict,candidate:shot}
+    if(verdict.error)return verdict
     return {shot}
   }
 }
@@ -151,7 +178,7 @@ export function faceReference(shots){
 export function classifyBatch(shots){
   // The optional multi-frame reading has its own references. An abstention
   // from the old model must not change its independent comparison.
-  const palette=faceReference(shots.map(s=>s.legacy&&!s.checked?{...s,colors:codeOf(s.cells)}:s))
+  const palette=faceReference(shots)
   for(const shot of shots){
     if(shot.checked)continue
     shot.colors=shot.cells.map((q,i)=>{

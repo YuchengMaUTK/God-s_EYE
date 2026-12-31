@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {FACES,home,play,list,checkState} from '../cube.mjs'
 import {assemble,rotateFace,splitFaces,nextNeighbour} from '../vision/face-order.mjs'
-import {FaceBurst,duplicate,classifyBatch,centreVote,faceReference} from '../vision/face-burst.mjs'
+import {FaceBurst,duplicate,classifyBatch,centreVote,faceReference,resolvePair,inspectFace,chooseReading} from '../vision/face-burst.mjs'
 import {supportedState} from '../vision/face-match.mjs'
 import {frames} from '../vision/evidence.mjs'
 
@@ -112,14 +112,18 @@ test('Reject stale or moving frames, repeated faces at any rotation and missing 
   for(const t of [1,122,255])insufficient.add({...build(a),photo:undefined},t)
   assert(insufficient.finish(275,[]).error)
 })
-test('One centre owns one slot even if every surrounding sticker looks different',()=>{
+test('One occupied centre and a different pattern trigger a comparison without filling another slot',()=>{
   const burst=new FaceBurst()
   const grid=Array.from({length:16},(_,i)=>[i%4/4,Math.floor(i/4)/4])
   for(const t of [1,110])burst.add({grid,cells:shotCells('UUUUFUUUU'),photo:{},quality:7},t)
   const first={colors:'RRRRFRRRR',cells:shotCells('RRRRFRRRR')}
   assert.equal(burst.centre,'F')
-  assert.equal(burst.finish(120,[first]).repeat,true)
-  assert.match(burst.finish(120,[first]).error,/绿色中心已拍过/)
+  const conflict=burst.finish(120,[first])
+  assert.equal(conflict.conflict,first)
+  assert.equal(conflict.candidate.colors,'UUUUFUUUU')
+  assert.equal(conflict.shot,undefined)
+  assert.equal(conflict.error,undefined)
+  assert.equal(conflict.repeat,undefined)
   assert.equal(burst.finish(120,[null],'F').shot.slot,'F')
   assert.match(burst.finish(120,[null],'U').error,/白色/)
   const unknown=new FaceBurst()
@@ -128,6 +132,41 @@ test('One centre owns one slot even if every surrounding sticker looks different
   for(const t of [0,120])unknown.add({grid,cells,photo:{},quality:7},t)
   assert.equal(unknown.centre,null)
   assert.match(unknown.finish(140,[]).error,/没看清中心色/)
+})
+test('A corrected red or orange centre stays corrected in all readers and rotated duplicate checks',()=>{
+  const make=colors=>({slot:colors[4],colors,cells:shotCells(colors)})
+  for(const occupied of ['L','R','B']){
+    const free=occupied==='L'?'R':occupied==='R'?'L':'F'
+    for(const side of ['prior','current']){
+      const prior=make('UUUU'+occupied+'UUUU'),current=make('DDDD'+occupied+'DDDD')
+      assert.equal(inspectFace(current,occupied,[prior]).conflict,prior)
+      assert.equal(resolvePair(prior,current,[free],side,free),true)
+      const fixed=side==='prior'?prior:current
+      const other=fixed===prior?current:prior
+      assert.equal(other.colors[4],occupied)
+      assert.equal(fixed.slot,free)
+      const identical=make(rotateFace(fixed.colors.replace(free,occupied)))
+      assert.equal(inspectFace(identical,occupied,[prior,current]).conflict,fixed)
+      assert.equal(inspectFace(identical,occupied,[prior,current]).repeat,true)
+      const raw=Array.from('LLLLLLLLL',colour=>({colour}))
+      fixed.legacy={native:raw,stretch:raw}
+      classifyBatch([prior,current])
+      for(const mode of ['coach','stretch','native']){
+        chooseReading(fixed,mode)
+        assert.equal(fixed.colors[4],free)
+      }
+    }
+  }
+})
+test('A retake can correct the fresh photo only, never a confirmed neighbour or an occupied centre',()=>{
+  const prior={colors:'LLLLLLLLL',confirmed:true},current={colors:'UUUULUUUU'}
+  assert(!resolvePair(prior,current,['R'],'prior','R',true))
+  assert(!resolvePair(prior,current,['R'],'current','U',true))
+  assert(!resolvePair(prior,current,['R'],'current','L',true))
+  assert.equal(current.colors,'UUUULUUUU')
+  assert(resolvePair(prior,current,['R'],'current','R',true))
+  assert.equal(current.colors,'UUUURUUUU')
+  assert.deepEqual(prior,{colors:'LLLLLLLLL',confirmed:true})
 })
 test('A new capture cannot recolour a photo the user has already edited',()=>{
   const shots=splitFaces(start).map(s=>({colors:s,cells:shotCells(s)}))

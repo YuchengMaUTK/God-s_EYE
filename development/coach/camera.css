@@ -65,7 +65,27 @@
 #faceFrame .slotEditor .swatchSet{flex-wrap:wrap;justify-content:center;gap:5px}
 #faceFrame .slotEditor button{min-width:38px;min-height:38px;font-size:13px;background:white;color:#172947}
 #faceFrame .slotEditor button:hover{background:#e0edff}
+#pairView{text-align:center;padding-top:18px}
+#pairView h2{font-size:20px}
+#pairView>p{margin:6px 0 14px;font-size:14px}
+.pairPhotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:580px;margin:0 auto 16px}
+.pairPhotos>div{border-radius:14px;background:#f4f7fc;padding:10px;min-width:0}
+.pairPhotos h3{font-size:14px;color:#45607c;margin-bottom:8px}
+.pairPhotos canvas{display:block;margin:auto;width:min(100%,25vh,212px);aspect-ratio:1;border-radius:10px}
+.pairPhotos .pairPick{display:grid;gap:8px;width:100%;padding:5px 4px 10px;border-radius:12px;background:#fff;border:1px solid #b3caf5;color:var(--blue)}
+.pairPhotos .pairPick:hover,.pairPhotos .swatchSet button:hover{border-color:var(--blue);background:var(--pale)}
+.pairPick span{display:flex;align-items:center;justify-content:center;gap:5px;font-size:14px;font-weight:600}
+.pairPick i{background:var(--tile);width:16px;height:16px;border-radius:50%;border:1px solid #13294326}
+.pairPhotos .swatchSet{margin-top:9px;gap:5px}
+.pairPhotos summary{cursor:pointer;color:#465f83;font-size:13px;margin-top:8px;padding:5px 0}
+.pairPhotos .swatchSet button{background:white;padding:4px 6px;color:#172947}
+#compareLast{color:#174bcc}
 @media(max-width:700px){
+  .pairPhotos{gap:7px}
+  .pairPhotos>div{padding:8px 4px}
+  .pairPick span{font-size:13px;gap:3px}
+  .pairPick i{width:13px;height:13px}
+  #compareLast:not([hidden])~#pauseShot{flex-shrink:0}
   .colourSlots .slotLabel b{width:13px}
   .colourSlots .slotLabel,.colourSlots em{gap:2px}
   .colourSlots button{padding:3px 1px}

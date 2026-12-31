@@ -1,10 +1,10 @@
 import {names} from './cube.mjs'
 import {$,icon} from './ui.mjs'
 import {Vision,watch} from './vision/camera.mjs'
-import {FaceBurst,classifyBatch,faceReference,duplicate,checkCentre} from './vision/face-burst.mjs'
+import {FaceBurst,classifyBatch,faceReference,inspectFace,setCentre,resolvePair} from './vision/face-burst.mjs'
 import {assemble,nextNeighbour} from './vision/face-order.mjs'
 import {supportedState} from './vision/face-match.mjs'
-import {drawOverlay,reviewFace,showPhoto,steps,captureSlots,slotOrder,swatches,mini} from './face-view.mjs'
+import {drawOverlay,reviewFace,showPhoto,steps,captureSlots,slotOrder,swatches,mini,compareCentres} from './face-view.mjs'
 
 const seconds=5
 const healthy=s=>s?.getVideoTracks().some(t=>t.readyState==='live')
@@ -14,8 +14,14 @@ const closeTracks=s=>s?.getTracks().forEach(t=>{t.onended=null;t.stop()})
 export function cameraStage({body,nav,start}){
   let stream,vision,stopWatch,closed=false,handoff=false,revision=0,delay,tick
   let shots=[],paused=false,phase='intro',target=0
+  let pendingPair=null
+  function releasePair(){
+    pendingPair?.current.source?.image.close()
+    pendingPair=null
+  }
   const clear=()=>{
     ++revision
+    releasePair()
     stopWatch?.();stopWatch=null
     clearTimeout(delay);cancelAnimationFrame(tick)
   }
@@ -91,7 +97,7 @@ export function cameraStage({body,nav,start}){
     if(!healthy(stream))return connect(index)
     const rev=change('capture'),replacing=shots.length===6
     target=index;paused=false
-    let deadline=0,burst,round=0,feedback=0,pending=null,checkingColour=false,warning=''
+    let deadline=0,burst,round=0,feedback=0,pending=null,checkingColour=false,warning='',compareHint=''
     const others=()=>shots.filter((s,i)=>i!==target)
     const missing=()=>Array.from(slotOrder).filter(f=>!others().some(s=>s.colors[4]===f))
     const expected=()=>replacing&&missing().length===1?missing()[0]:null
@@ -103,15 +109,16 @@ export function cameraStage({body,nav,start}){
         if(alive()&&!paused&&!deadline)failure('相机没有传来画面，请检查它是否被其他应用占用。')
       },10000)
     }
-    body.innerHTML=steps(0)+
+    body.innerHTML=steps(0)+'<div id="pairView" hidden></div><div id="liveCapture">'+
       '<div class="scanHeading"><h2 id="faceTitle"></h2><span id="shotCount"></span></div>'+
       '<div class="captureLayout"><div class="realFrame" id="faceFrame"><video autoplay muted playsinline id="camVideo"></video>'+
       '<canvas id="scanOverlay"></canvas><span class="glass" id="frameBadge">正在寻找魔方</span></div>'+
       '<div id="shotPanel" data-tone="wait"><div class="countRing"><b id="shotCountdown" aria-label="倒计时">'+icon('focus')+'</b></div>'+
       '<div id="shotSignal" role="status" aria-live="polite"><strong id="shotVerdict"></strong><p id="shotNote"></p></div></div></div>'+
-      '<div id="captureStrip"></div><div class="faceControls"><small>'+(replacing?hint:'只翻整颗魔方。点已拍的色槽可改中心色。')+'</small>'+
+      '<div id="captureStrip"></div><div class="faceControls"><small id="captureHelp">'+(replacing?hint:'只翻整颗魔方。点已拍的色槽可改中心色。')+'</small>'+
+      '<button class="light" id="compareLast" hidden>已换面？对比照片</button>'+
       (replacing?'<button class="light" id="cancelShot">取消重拍</button>':'')+
-      '<button class="light" id="pauseShot">'+icon('pause')+'暂停</button></div>'
+      '<button class="light" id="pauseShot">'+icon('pause')+'暂停</button></div></div>'
     const video=$('camVideo'),canvas=$('scanOverlay'),panel=$('shotPanel'),badge=$('frameBadge')
     video.srcObject=stream
     function progress(){
@@ -136,49 +143,90 @@ export function cameraStage({body,nav,start}){
     }
     function readyNote(){
       if(warning){status('bad',warning,remaining());return}
+      if(compareHint){status('wait',compareHint,'请停稳，拍好后对照两张照片。');return}
       status('wait',replacing?'请展示原来那一面':target?'请换一面':'请展示第一面',
         replacing||target?remaining():'任意中心色都可以，停稳等对勾。')
     }
     function resetTimer(now){
-      warning='';highlight(null)
+      warning='';compareHint='';highlight(null)
       burst=new FaceBurst(vision.legacy);round++;deadline=now+seconds*1000
       $('shotCountdown').textContent=seconds
       panel.style.setProperty('--remaining','100%')
     }
+    function showChoice(visible){
+      $('compareLast').hidden=!visible
+      $('captureHelp').hidden=visible
+    }
+    function compare(){
+      if(!pendingPair||checkingColour||phase!=='capture'||!alive())return
+      const {prior,current}=pendingPair
+      stopWatch?.();stopWatch=null
+      cancelAnimationFrame(tick);clearTimeout(delay);round++
+      phase='compare';body.dataset.step=phase
+      $('liveCapture').hidden=true
+      $('pairView').hidden=false
+      $('dialog').scrollTop=0
+      function finish(side,f){
+        if(!alive()||phase!=='compare'||!pendingPair)return
+        if(side&&!resolvePair(prior,current,missing(),side,f,replacing))return
+        if(side)pendingPair=null
+        else releasePair()
+        const root=$('pairView')
+        root.hidden=true;root.replaceChildren();root.onclick=null
+        $('liveCapture').hidden=false
+        phase='capture';body.dataset.step=phase
+        showChoice(false)
+        if(side&&(replacing||shots.length===5))return accept(current,performance.now())
+        if(side){shots.push(current);target=shots.length}
+        capture(target)
+      }
+      compareCentres({root:$('pairView'),prior,current,free:missing(),replacing,choose:finish,cancel:()=>finish()})
+    }
+    $('compareLast').onclick=compare
     async function advance(now){
-      const old=target
+      releasePair();showChoice(false)
       // Judge freshness at shutter time. Do not use a late image taken after
       // the signal, or old data after a long stall.
       const result=burst.finish(now-deadline<burst.waitMs+60?deadline:now,shots.map((s,i)=>i===target?null:s),expected())
-      if(result.shot?.captureId!=null){
+      const photo=result.shot??result.candidate
+      if(photo?.captureId!=null){
         const seq=++round
         checkingColour=true
         badge.textContent='画面已锁定'
         status('wait','正在保存这一面','看到绿色对勾后再换面。')
         $('shotCountdown').innerHTML=icon('focus')
         try{
-          result.shot.source=await vision.keep(result.shot.captureId)
+          photo.source=await vision.keep(photo.captureId)
         }catch(e){
           if(alive()&&seq===round)failure(e.message)
           return false
         }finally{checkingColour=false}
-        if(!alive()||paused||seq!==round){result.shot.source.image.close();return false}
+        if(!alive()||paused||seq!==round){photo.source.image.close();return false}
         now=performance.now()
       }
       resetTimer(now)
       badge.classList.remove('goodFace')
+      if(result.conflict){
+        pendingPair={prior:result.conflict,current:photo}
+        if(!result.repeat){compare();return false}
+        showChoice(true)
+      }
       if(result.error){
         badge.textContent=result.repeat?'已拍过，请换一面':'请重新对准'
         if(result.repeat)status('bad',result.error,'重复面不计入进度。'+remaining())
-        else status('bad','重拍第 '+(old+1)+' 面',result.error)
+        else status('bad','重拍第 '+(target+1)+' 面',result.error)
         feedback=now+1800
         return
       }
+      return accept(photo,now)
+    }
+    async function accept(photo,now){
+      const old=target
       badge.textContent=shots.length===5||replacing?'拍摄完成':'请换一面'
-      shots[old]=result.shot
+      shots[old]=photo
       target=shots.length===6?old:shots.length
       progress()
-      status('ok',names[result.shot.slot]+'色中心拍好了',shots.length===6?(replacing?'已替换，返回核对':'六面已拍齐，准备核对'):remaining())
+      status('ok',names[photo.slot]+'色中心拍好了',shots.length===6?(replacing?'已替换，返回核对':'六面已拍齐，准备核对'):remaining())
       if(shots.length===6){
         stopWatch?.();stopWatch=null
         phase='captured';body.dataset.step=phase
@@ -251,17 +299,18 @@ export function cameraStage({body,nav,start}){
         }
         burst.add(face,at)
         const centre=burst.centre
-        const problem=burst.ready&&(checkCentre(centre,others(),expected())||
-          (others().some(s=>duplicate(face,s))?'这一面已拍过，请换一面':''))||''
-        if(problem!==warning){
-          warning=problem
+        const verdict=burst.ready?inspectFace(face,centre,others(),expected()):{}
+        const problem=verdict.error||''
+        const hint=verdict.conflict&&!problem?names[centre]+'色中心待核对':''
+        if(problem!==warning||compareHint!==hint){
+          warning=problem;compareHint=hint
           if(!feedback)readyNote()
         }
         highlight(centre,!!problem)
         const stable=burst.ready&&!problem
         drawOverlay(canvas,video,problem?{...face,reason:problem}:face,stable)
         if(feedback&&!burst.ready)return
-        const text=problem||(stable?names[centre]+'色中心 · 保持不动':burst.note)
+        const text=problem||(hint?'请停稳，拍好后对比':stable?names[centre]+'色中心 · 保持不动':burst.note)
         if(badge.textContent!==text)badge.textContent=text
         badge.classList.toggle('goodFace',stable)
       },e=>{if(alive())failure(e.message)},14)
@@ -273,6 +322,7 @@ export function cameraStage({body,nav,start}){
       paused=!paused
       $('pauseShot').innerHTML=paused?icon('play')+'继续':icon('pause')+'暂停'
       if(paused){
+        releasePair();showChoice(false)
         stopWatch?.();cancelAnimationFrame(tick);clearTimeout(delay);round++
         drawOverlay(canvas,video,null,false)
         badge.textContent='已暂停';badge.classList.remove('goodFace')
@@ -296,9 +346,7 @@ export function cameraStage({body,nav,start}){
       editor.onclick=event=>{
         const f=event.target.closest('[data-paint]')?.dataset.paint
         if(!f||!missing().includes(f))return
-        shot.slot=f
-        ;(shot.edits??={})[4]=f
-        shot.colors=shot.colors.slice(0,4)+f+shot.colors.slice(5)
+        setCentre(shot,f)
         progress()
         $('pauseShot').click()
       }
