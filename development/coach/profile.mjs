@@ -1,12 +1,13 @@
 import {stageOf} from './cube.mjs'
 import {$,notify} from './ui.mjs'
-import {blank,key,today,emptyDay,pack,identity,importData} from './learner.mjs'
+import {blank,key,today,emptyDay,pack,identity,importData,readD0,addD0,practicedD0} from './learner.mjs'
 import {showProfile,refreshName} from './profile-view.mjs'
 export {unpack} from './learner.mjs'
 let profile
 try{profile=JSON.parse(localStorage.getItem(key))}catch{}
 if(!profile?.options||!Array.isArray(profile?.sessions)||!profile?.days)profile=blank()
 profile.person=identity(profile.person)
+try{profile.d0=readD0(profile.d0)}catch{profile.d0=readD0()}
 refreshName(profile.person)
 let error=false
 export const settings=profile.options
@@ -74,8 +75,12 @@ export function logHint(stage){
   current.hints++;daily().hints++;save()
 }
 export function duration(){return Math.floor((current?.time||0)/1000)}
+export const d0Stats=()=>profile.d0
+export function logD0(event){
+  return addD0(profile,event)&&save()
+}
 export function archive(resume){
-  const empty=()=>!profile.sessions.length&&!Object.values(profile.days).some(v=>v.turns||v.time||v.done||v.hints)
+  const empty=()=>!profile.sessions.length&&!practicedD0(profile.d0)&&!Object.values(profile.days).some(v=>v.turns||v.time||v.done||v.hints)
   const update=changes=>{
     const old=profile
     profile={...profile,...changes}

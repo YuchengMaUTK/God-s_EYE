@@ -7,6 +7,7 @@ import {watchTutor,forgetTutor,usingAI} from './assistant.mjs'
 import {demo,inspect,placement} from './show.mjs'
 import {scan} from './scan.mjs'
 import {livePractice} from './live.mjs'
+import {startD0} from './d0.mjs'
 const $all=(s,root=document)=>Array.from(root.querySelectorAll(s))
 const film=$('film'),workspace=$('scene'),model=$('model'),scrub=$('timeline')
 const history=clip.events.map(e=>e[1]),states=[clip.start]
@@ -21,14 +22,16 @@ let method=settings.method===1?1:0,source='sample',s=clip.start,steps=[],focus=[
 let playhead=0,stepIndex=0,raf,anim,locked=false,follow,manualStart=s,undo=[],redo=[],actual=null,updating=false,lastPhase,doneNote
 const sample=()=>source==='sample'
 const live=()=>source==='live'
-let tracking=null
+let tracking=null,d0=null,suspended=null
 const sceneName=()=>sample()?'实拍示例':live()?'实时陪练':'自主练习'
 const read=()=>({s,p,method,steps:steps.slice(),focus:focus.slice(),following:!!follow,source,selected})
 function view(){
+  if(d0)return scene.reset('D',[.59,.46])
   centerView(scene,s,selected?[selected]:focus)
 }
 function paint(){
   if(locked)return
+  if(d0){scene.render({state:s});return}
   decor=selected?levels(s,[selected],true,false).map(x=>x===2?2:0):levels(s,focus,settings.light)
   scene.render({state:s,levels:decor})
 }
@@ -48,19 +51,19 @@ function enableSelection(){
   canvas.title='点击贴纸观察整块，拖动旋转视角，双击重置'
   let start=null
   canvas.addEventListener('pointerdown',e=>{
-    if(e.button||locked||!e.isPrimary)return
+    if(e.button||locked||d0||!e.isPrimary)return
     start=[e.clientX,e.clientY,e.pointerId]
     if(sample())pause()
   })
   canvas.addEventListener('pointerup',e=>{
-    if(!start||start[2]!==e.pointerId||locked)return
+    if(!start||start[2]!==e.pointerId||locked||d0)return
     const [x,y]=start;start=null
     if(Math.hypot(x-e.clientX,y-e.clientY)>5)return
     const cells=pickBlock(scene,canvas,e)
     const id=cells?.map(c=>s[c.index]).join('')||''
     if(selected||id)choose(id===selected?'':id)
   })
-  canvas.addEventListener('dblclick',()=>choose())
+  canvas.addEventListener('dblclick',()=>{if(!d0)choose()})
 }
 function focusNow(){
   if(s===home)return []
@@ -99,6 +102,7 @@ function promptText(){
   $('prompt').innerHTML=selected?icon('view')+'对照归位位置':icon(p<0?'check':'playCircle')+(p<0?'查看复原状态':'查看下一步')
 }
 function sync(force=false,reorient=false){
+  if(d0){syncD0();return}
   if(selected)choose('',false)
   const old=p
   p=follow?follow.stage:stageOf(s,method)
@@ -146,6 +150,7 @@ function stopAnim(){
   locked=false
 }
 function cleanup(){
+  closeD0()
   forgetTutor()
   pause();stopAnim();close();hideMenu()
   releaseCamera()
@@ -179,12 +184,62 @@ function enterPractice(state,label,options={}){
     steps=unpack(options.resume.seq)
     s=play(state,steps)
   }
-  newSession(state,method,label,options.resume,options.defer)
-  rail();sync(true,true)
+  if(options.basics)openD0(label,true)
+  else{
+    newSession(state,method,label,options.resume,options.defer)
+    rail();sync(true,true)
+  }
   if(stream){
     tracking=livePractice({video:$('live'),state:s,context:options.context,onMoves:cameraMoves,
       onError:e=>{if(actual===stream)endCamera('实时识别暂停。'+e.message)}})
-  }else if(s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
+  }else if(!d0&&s===home)notify('这是复原状态。可以点击「打乱」开始练习。')
+}
+// D0 borrows the live stream and the current state. It does not send the
+// target move to the recognizer or mix course turns into the solve record.
+function syncD0(){
+  workspace.dataset.source=source
+  $('player').hidden=$('film').hidden=$('reticle').hidden=$('edit').hidden=true
+  $('solo-tools').hidden=false
+  $('trackPanel').hidden=$('live').hidden=$('camOff').hidden=!live()
+  $('pad').hidden=live()
+  $('modelLabel').textContent='我的魔方'
+  $('sourceName').textContent=live()?'实时识别':'屏幕练习'
+  renderPad()
+  paint()
+}
+function openD0(label='转动入门后练习',fresh=false){
+  if(d0||locked)return
+  clearTimeout(doneNote)
+  if(document.body.classList.contains('big'))toggleFull()
+  pause();close();hideMenu();forgetTutor()
+  if(selected)choose('',false)
+  suspended={label,at:s,session:fresh?null:record()}
+  detach()
+  if(sample())source='manual'
+  model.hidden=false;removeCustomBox()
+  workspace.classList.remove('zoom')
+  follow=null
+  d0=startD0({state:s,isLive:live,onExit:exitD0,isLocked:()=>locked})
+  syncD0();view()
+}
+function closeD0(){
+  if(!d0)return
+  d0.close()
+  d0=null;suspended=null
+}
+function exitD0(){
+  if(locked||!d0)return
+  const {label,session,at}=suspended
+  closeD0()
+  removeCustomBox();workspace.classList.remove('zoom')
+  if(session&&!session.done&&at===s){
+    newSession(session.start,method,session.label,session)
+  }else{
+    steps=[];undo=[];redo=[];manualStart=s
+    newSession(s,method,label)
+  }
+  sync(true,true)
+  if(s===home)notify(live()?'魔方已复原。可以自己拧几步再练习。':'已经是复原态。可以点击「换个打乱」开始练习。')
 }
 function practiceStage(i){
   if(i<0||i>=tracks[method].length)return
@@ -288,6 +343,11 @@ function applyMove(m,type,finish){
 function cameraMoves(moves,next,recovered){
   if(!live()||locked||record()?.done)return false
   if(play(s,moves)!==next)throw Error('画面与当前练习不同步，请重扫。')
+  if(d0){
+    s=next;paint()
+    d0.accept(moves,next,recovered)
+    return true
+  }
   const modal=$('dialog')
   if(modal.open&&modal.matches('.demo,.placement,.inspect,.summary'))close()
   if(recovered&&record())(record().inferred??=[]).push([steps.length+1,steps.length+moves.length])
@@ -300,11 +360,16 @@ function turnBy(m,type='own'){
   const start=s,startingFocus=focus
   const now=performance.now(),ms=(m.endsWith('2')?490:300)
   locked=true
-  const highlighted=levels(s,startingFocus,settings.light,false)
+  const highlighted=d0?undefined:levels(s,startingFocus,settings.light,false)
   const animate=t=>{
     const u=Math.max(0,Math.min(1,(t-now)/ms))
     if(u<1){scene.render({state:start,move:m,levels:highlighted,amount:u*u*(3-2*u)});anim=requestAnimationFrame(animate);return}
     locked=false
+    if(d0){
+      s=turn(start,m);paint()
+      d0.accept([m],s,false)
+      return
+    }
     if(type==='undo')redo.push(undo.pop())
     else if(type==='redo')undo.push(redo.pop())
     else{undo.push(m);redo=[]}
@@ -406,21 +471,22 @@ function endCamera(note='已关闭摄像头，保留当前魔方和练习记录�
   if(!actual)return
   releaseCamera()
   source='manual';removeCustomBox();sync(true)
+  d0?.sourceChanged()
   if(note)notify(note)
 }
 function showScan(){
   if(live())endCamera('')
   scan({media,state:s,onFinish:(state,stream,context)=>{
-    enterPractice(state,stream?'相机陪练':'六面建模练习',{stream,context})
-    if(stream)notify('六面建模完成。每拧一步稍停，让相机看清。')
+    enterPractice(state,stream?'相机陪练':'六面建模练习',{stream,context,basics:true})
   }})
 }
 const actions={
-  daily,coach:()=>{if(document.body.classList.contains('big'))toggleFull();else lessons()},
+  basics:()=>openD0(),
+  daily,coach:()=>{if(d0)return;if(document.body.classList.contains('big'))toggleFull();else lessons()},
   archive:()=>archive(r=>{if(r!==record())enterPractice(r.start,r.label,{method:r.method,resume:r})}),
   settings:preferences,scan:showScan,course:lessons,source:()=>menu('source'),speed:()=>menu('speed'),
   highlight:()=>{settings.light=!settings.light;save();sync()},
-  full:toggleFull,orient:()=>{model.hidden=false;$('player').querySelector('[data-action=pip]').setAttribute('aria-pressed','true');choose()},
+  full:toggleFull,orient:()=>{model.hidden=false;$('player').querySelector('[data-action=pip]').setAttribute('aria-pressed','true');if(d0)view();else choose()},
   deselect:()=>choose(),placement:()=>selected?placement(read):inspect(read),endCamera,
   jump:()=>{setTime(clip.events[0][0]-.45);if(film.paused)togglePlay()},
   zoom:()=>{workspace.classList.toggle('zoom');removeCustomBox()},
@@ -499,11 +565,12 @@ film.onerror=()=>notify('此浏览器无法播放 MP4，仍可以逐步查看数
 if(media)film.src=media
 scrub.oninput=e=>setTime(Number(e.target.value))
 setRate()
-if(hasDemo)enterSample()
+if(location.hash==='#d0')enterPractice(clip.start,'转动入门后练习',{basics:true})
+else if(hasDemo){enterSample();if(location.hash==='#scan')showScan()}
 else{enterPractice(clip.start,'入门练习',{defer:true});showScan()}
 movable()
 new ResizeObserver(()=>{removeCustomBox();if(sample())drawTime(film.currentTime)}).observe(workspace)
-setInterval(()=>{if(!document.hidden&&!$('dialog').open)updateTarget()},3000)
+setInterval(()=>{if(!d0&&!document.hidden&&!$('dialog').open)updateTarget()},3000)
 setInterval(()=>{
   if(sample()||!record()||record().done)return
   tick(p)
@@ -512,4 +579,4 @@ setInterval(()=>{
   if(duration()%5===0)save()
 },1000)
 document.onvisibilitychange=()=>{if(document.hidden){pause();save()}}
-window.addEventListener('pagehide',()=>{pause();save();endCamera('')})
+window.addEventListener('pagehide',()=>{pause();d0?.flush();save();endCamera('')})

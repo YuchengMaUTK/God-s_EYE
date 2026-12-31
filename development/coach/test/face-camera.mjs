@@ -80,6 +80,7 @@ export async function approveSix(page){
 }
 export async function checkEntered(page,state){
   await page.waitForSelector('[data-source=live] #trackPanel',{visible:true,timeout:11000})
+  await page.click('#d0Exit')
   const start=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).sessions[0].start,key)
   assert.equal(start,state)
   assert(await page.evaluate(()=>window.mock.active&&calls.length===1&&calls[0].audio===false))

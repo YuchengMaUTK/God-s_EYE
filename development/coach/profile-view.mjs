@@ -1,6 +1,6 @@
 import {fmt,tracks,courseNames} from './cube.mjs'
 import {$,icon,prettyTime,dialog,close,safe,tiny} from './ui.mjs'
-import {describeProfile,identity,levels,day,today,unpack,exportData} from './learner.mjs'
+import {describeProfile,identity,levels,day,today,unpack,exportData,practicedD0} from './learner.mjs'
 
 const initial=name=>Array.from(name||'我')[0].toUpperCase()
 const friendly=person=>person.name||'魔方学员'
@@ -26,17 +26,34 @@ function breakdown(stages){
     rows.map(a=>'<tr><td><small>'+a.method+'</small> '+a.label+'</td><td>'+time(a.time)+'</td><td>'+a.turns+' 步</td><td>'+a.hints+' 次</td></tr>').join('')+'</tbody></table>'
 }
 const shortTime=n=>n>=3600?(n/3600).toFixed(1)+'时':n>=60?Math.floor(n/60)+'分':n>0?n+'秒':'—'
-function overview(info){
+function basics(d){
+  if(!practicedD0(d))return ''
+  const rows=Object.entries(d.byMove)
+  const total=key=>rows.reduce((a,[,r])=>a+r[key],0)
+  const avg=(ms,n)=>(ms/n/1000).toFixed(1)+' 秒'
+  const table=rows.map(([move,r])=>{
+    const mistake=Object.entries(r.confusions).sort((a,b)=>b[1]-a[1])[0]
+    return '<tr><td>'+fmt(move)+'</td><td>'+r.correct+' / '+r.attempts+'</td><td>'+r.hints+'</td><td>'+avg(r.ms,r.attempts)+'</td><td>'+(mistake?fmt(mistake[0])+' × '+mistake[1]:'—')+'</td></tr>'
+  }).join('')
+  const count=total('attempts')
+  return '<section class="basicStats"><div class="barline"><h3>D0 · 转动基础</h3><small>累计 '+time(d.time)+'</small></div>'+
+    '<p>完整闯关 '+d.completed+' 次 · 热身 '+d.warmups+' 次 · 自由探索 '+d.explored+' 步</p>'+
+    (count?'<details><summary>首答正确 '+total('correct')+' / '+count+' 题 · 有提示 '+total('hints')+' 题 · 平均 '+avg(total('ms'),count)+' '+icon('down')+'</summary>'+
+      '<table class="stageStats"><thead><tr><th>动作</th><th>首答正确</th><th>提示</th><th>平均用时</th><th>常拧成</th></tr></thead><tbody>'+table+'</tbody></table>'+
+      '<small>每题只统计第一次作答，含提示后答对的题。纠正动作不重复计分。</small></details>':'')+'</section>'
+}
+function overview(info,d0){
   const {stat,person,total,streak,week,daysActive}=info
   const max=Math.max(...week.map(x=>x.n),1)
   const bars=week.map(x=>'<div title="'+x.date+' · '+prettyTime(x.n)+'"><small>'+shortTime(x.n)+'</small><span><b style="height:'+(x.n?Math.max(4,100*x.n/max):0)+'%"></b></span><small>'+(x.date===today()?'今天':'周'+x.label)+'</small></div>').join('')
-  const statList=[['今日转动',stat.turns+' 步'],['查看示范',stat.hints+' 次'],['今日复原',stat.done+' 次'],['连续练习',streak+' 天']]
+  const statList=[['复原练习转动',stat.turns+' 步'],['查看示范',stat.hints+' 次'],['今日复原',stat.done+' 次'],['连续练习',streak+' 天']]
   const met=stat.time>=person.goal*60000
   return '<div class="todayProgress"><div class="barline"><h3>今日目标</h3><span>'+(met?'已达标 · ':'')+time(stat.time)+' / '+person.goal+' 分钟</span></div>'+
     '<progress max="'+person.goal*60000+'" value="'+Math.min(stat.time,person.goal*60000)+'" aria-label="今日练习进度"></progress>'+
     '<div class="metrics">'+statList.map(([k,x])=>'<div><small>'+k+'</small><strong>'+x+'</strong></div>').join('')+'</div></div>'+
+    basics(d0)+
     '<div class="barline subhead"><h3>近七天</h3><small>共 '+prettyTime(week.reduce((a,b)=>a+b.n,0))+'</small></div><div class="week">'+bars+'</div>'+
-    '<div class="lifetime">累计练习 '+daysActive+' 天 · '+time(total.time)+' · '+total.turns+' 步 · 复原 '+total.done+' 次</div>'+
+    '<div class="lifetime">累计练习 '+daysActive+' 天 · '+time(total.time)+' · 复原练习 '+total.turns+' 步 · 复原 '+total.done+' 次</div>'+
     breakdown(info.stages)
 }
 function editor(person){
@@ -49,13 +66,13 @@ export function showProfile(data,handlers){
   const info=describeProfile(data),{person,pending,next}=info
   const saved=data.sessions
   const message=pending?'<button class="resumeCard" id="resume">'+tiny(next.state)+'<div><small>'+courseNames[pending.method]+' · 已转 '+pending.seq.length+' 步</small><strong>'+next.label+'</strong></div><span>继续练习 '+icon('right')+'</span></button>':''
-  const empty='<div class="empty">'+icon('books')+'<b>还没有练习记录</b><p>扫描自己的魔方，或接手实拍示例。只观看示例不会计入档案。</p></div>'
+  const empty='<div class="empty">'+icon('books')+'<b>还没有复原记录</b><p>完成 D0 后进入复原练习，或接手实拍示例。D0 统计可在练习概览中查看。</p></div>'
   const content='<div id="profileBanner"><b class="monogram">'+safe(initial(person.name))+'</b><div><h2>'+safe(friendly(person))+'</h2><small>'+levels[person.level]+' · 每天 '+person.goal+' 分钟</small></div><button class="text-link" id="editPerson">'+icon('compose')+'编辑资料</button></div>'+
     editor(person)+message+
-    '<div class="mode profileTabs"><button class="active" id="overviewTab" aria-pressed="true">练习概览</button><button id="historyTab" aria-pressed="false">练习记录 · '+saved.length+'</button></div>'+
-    '<section id="overviewBody">'+overview(info)+'</section>'+
+    '<div class="mode profileTabs"><button class="active" id="overviewTab" aria-pressed="true">练习概览</button><button id="historyTab" aria-pressed="false">复原记录 · '+saved.length+'</button></div>'+
+    '<section id="overviewBody">'+overview(info,data.d0)+'</section>'+
     '<section id="historyBody" hidden>'+(saved.map(historyItem).join('')||empty)+'</section>'+
-    '<div class="archive-foot"><small>本机保存每日统计和最近 40 次练习。换浏览器或文件前可导出档案。相机画面和对话不会写入档案。</small><div>'+
+    '<div class="archive-foot"><small>本机保存每日统计、D0 汇总和最近 40 次复原练习。D0 用时计入每日目标。换浏览器或文件前可导出档案。相机画面和对话不会写入档案。</small><div>'+
     (handlers.restore?'<input type="file" accept=".json,application/json" hidden id="readProfile"><button class="light" id="importProfile">导入档案</button>':'')+
     '<button class="light" id="export">'+icon('download')+'导出档案</button></div></div><p class="warn" role="alert" hidden id="profileError"></p>'
   const modal=dialog('个人主页',content,'archive')

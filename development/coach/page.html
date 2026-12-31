@@ -22,8 +22,13 @@
 <main>
 <section class="bench">
   <header class="path">
+    <button id="d0Entry" data-action="basics" title="D0 · 认识转动，跟着字母拧魔方">D0<span>转动入门</span></button>
     <button class="lessonName" data-action="course" title="切换课程"><i data-i="books"></i><span id="courseLabel">层先法</span><i data-i="down"></i></button>
     <div class="rail" id="rail" aria-label="选择练习阶段"></div>
+    <nav id="d0Modes" class="mode" aria-label="转动入门" hidden>
+      <button id="d0Basics">认六面</button><button id="d0Challenge">闯关练习</button><button id="d0Free">自由探索</button>
+    </nav>
+    <button id="d0Exit" class="light" hidden>进入复原练习<i data-i="right"></i></button>
   </header>
   <div id="scene" class="scene" data-source="sample">
     <div class="footage">
@@ -80,6 +85,21 @@
     <button data-action="practice" id="practice" class="light"><i data-i="hand"></i>接手练习</button>
   </div>
 </section>
+<aside id="d0" aria-label="D0 转动入门" hidden>
+  <header id="d0Head"></header>
+  <div id="d0Content">
+    <div id="d0Lead"></div>
+    <div id="d0Preview">
+      <div id="d0Demo" class="cube-stage"></div>
+      <div id="d0Arrow" aria-hidden="true"></div>
+      <button id="d0Play" type="button" class="icon" title="暂停示范" aria-label="暂停示范"></button>
+      <span id="d0Caption"></span>
+    </div>
+    <div id="d0Detail"></div>
+    <div id="d0Feedback" role="status"></div>
+  </div>
+  <footer id="d0Buttons"></footer>
+</aside>
 <aside class="coach">
   <header class="coach-head"><span class="stars"><i data-i="spark"></i></span><h1>魔方教练</h1><button type="button" class="tag" id="coachMode" aria-pressed="false" aria-haspopup="dialog">本地教练</button><button class="icon" data-action="chatReset" title="新对话" aria-label="新对话"><i data-i="compose"></i></button></header>
   <button id="goal" data-action="goal"></button>

@@ -8,7 +8,45 @@ export const day=v=>[v.getFullYear(),String(v.getMonth()+1).padStart(2,'0'),Stri
 export const today=()=>day(new Date())
 export const levels=['刚接触魔方','在学层先法','能独立复原','在练 CFOP']
 export const emptyDay=()=>({time:0,turns:0,hints:0,done:0,runs:0})
-export const blank=()=>({days:{},sessions:[],options:{light:true,rate:.5,hintRate:1,method:0}})
+const emptyD0=()=>({completed:0,warmups:0,explored:0,time:0,byMove:{}})
+export const blank=()=>({days:{},sessions:[],d0:emptyD0(),options:{light:true,rate:.5,hintRate:1,method:0}})
+export const practicedD0=d=>!!(d&&(d.completed||d.warmups||d.explored||d.time||Object.keys(d.byMove).length))
+// D0 can be entered before a solve exists. Keep only aggregates for the
+// 18 moves, never a second replay log or an entry in the session list.
+export function addD0(profile,event,date=today()){
+  const d=profile.d0??=emptyD0()
+  const ms=Math.round(event.ms)
+  switch(event.type){
+    case 'time':{
+      if(!Number.isSafeInteger(ms)||ms<=0)return false
+      const dayStat=profile.days[date]??=emptyDay()
+      d.time+=ms
+      dayStat.time+=ms
+      break
+    }
+    case 'complete':
+      if(event.warmup)d.warmups++
+      else d.completed++
+      break
+    case 'explore':
+      if(!dict.includes(event.move))return false
+      d.explored++
+      break
+    case 'answer':{
+      const {target,actual}=event
+      if(!dict.includes(target)||!dict.includes(actual)||!Number.isSafeInteger(ms)||ms<0)return false
+      const r=d.byMove[target]??={attempts:0,correct:0,hints:0,ms:0,confusions:{}}
+      r.attempts++
+      r.ms+=ms
+      if(event.hinted)r.hints++
+      if(actual===target)r.correct++
+      else r.confusions[actual]=(r.confusions[actual]||0)+1
+      break
+    }
+    default:return false
+  }
+  return true
+}
 export function identity(value){
   const name=typeof value?.name==='string'?value.name.replace(/[\u0000-\u001f\u007f]/g,'').trim():''
   return {name:Array.from(name).slice(0,20).join(''),
@@ -49,11 +87,31 @@ export function describeProfile(profile,date=new Date()){
   }
   return {stat,person,total,daysActive,streak,week,stages,pending,next}
 }
-export const exportData=({person,days,sessions})=>({version:2,person:identity(person),days,
+export const exportData=({person,days,sessions,d0})=>({version:2,person:identity(person),days,d0,
   sessions:sessions.map(({seq,...s})=>({...s,moves:unpack(seq)}))})
 function need(ok){if(!ok)throw Error('档案不完整，请使用从智能陪练导出的 JSON 文件。')}
 function num(n){need(Number.isSafeInteger(n)&&n>=0);return n}
 const fields=(v,keys)=>Object.fromEntries(keys.map(k=>[k,num(v?.[k]??0)]))
+export function readD0(source){
+  if(source===undefined)return emptyD0()
+  const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
+  need(object(source)&&object(source.byMove))
+  const byMove={}
+  for(const [move,raw] of Object.entries(source.byMove)){
+    need(dict.includes(move)&&object(raw)&&object(raw.confusions))
+    const r=fields(raw,['attempts','correct','hints','ms'])
+    const confusions={}
+    let mistakes=0
+    for(const [actual,n] of Object.entries(raw.confusions)){
+      need(dict.includes(actual)&&actual!==move&&num(n)>0)
+      mistakes+=n
+      confusions[actual]=n
+    }
+    need(r.attempts>0&&r.hints<=r.attempts&&r.correct+mistakes===r.attempts)
+    byMove[move]={...r,confusions}
+  }
+  return {...fields(source,['completed','warmups','explored','time']),byMove}
+}
 // An import is only offered on an empty browser profile. Parse a copy and
 // validate every session before committing anything to localStorage.
 export function importData(data){
@@ -79,5 +137,5 @@ export function importData(data){
       done:!!s.done,closed:!!s.closed,seq:pack(s.moves),
       spent:fields(s.spent,keys),byStep:fields(s.byStep,keys),byHelp:fields(s.byHelp,keys)}
   })
-  return {days,sessions,person:identity(data.person)}
+  return {days,sessions,person:identity(data.person),d0:readD0(data.d0)}
 }

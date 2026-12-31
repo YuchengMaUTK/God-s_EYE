@@ -31,10 +31,14 @@ await run('dist/GodsEye-Coach-standalone.html',async page=>{
   const days=Object.fromEntries([0,240,0,363,870,651,403].map((x,i)=>[date(i-6),{time:x*1000,done:x&&i!==6?1:0,hints:x?2:0,turns:x?20:0,runs:x?1:0}]))
   const session={at:d.getTime(),method:0,start:home,p:0,label:'六面建模练习',moves:['U','R2','F'],time:403000,
     spent:{0:403000},byStep:{0:3},byHelp:{0:2},hints:2}
-  await upload({version:1,days,sessions:[session]})
+  const d0={completed:2,warmups:1,explored:17,time:120000,byMove:{R:{attempts:3,correct:1,hints:1,ms:9300,confusions:{"R'":2}}}}
+  await upload({version:1,days,sessions:[session],d0})
   await page.waitForSelector('#resume')
   assert.equal((await read()).person.name,'小禾')
   assert.equal(await page.$('#readProfile'),null)
+  assert.deepEqual((await read()).d0,d0)
+  assert.match(await page.$eval('.basicStats p',el=>el.textContent),/自由探索 17 步/)
+  assert.match(await page.$eval('.basicStats summary',el=>el.textContent),/首答正确 1 \/ 3 题/)
   await page.screenshot({path:'assets/coach/profile.png'})
   await click('#historyTab')
   await click('.session summary')
@@ -57,6 +61,8 @@ await run('dist/GodsEye-Coach-standalone.html',async page=>{
   await pause(200)
   assert.equal((await read()).sessions.length,1)
   assert.equal((await read()).sessions[0].closed,false)
+  await click('.basicStats summary')
+  assert.match(await page.$eval('.basicStats td:last-child',el=>el.textContent),/R′ × 2/)
   await page.screenshot({path:'assets/coach/profile-mobile.png'})
   assert(await page.$eval('#dialog',d=>d.scrollWidth<=d.clientWidth+1))
   await click('#resume')

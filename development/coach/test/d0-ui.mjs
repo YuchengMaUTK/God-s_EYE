@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import {run,pause} from '../../test/edge.mjs'
+import {key} from '../learner.mjs'
+import {play,list} from '../cube.mjs'
+
+await run('dist/GodsEye-Coach.html',async page=>{
+  const click=s=>page.click(s)
+  const get=s=>page.$eval(s,e=>e.textContent)
+  const saved=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+  const mode=()=>page.$eval('#d0',e=>e.dataset.mode)
+  const move=async m=>{
+    const n=await get('#moveCount')
+    await click(`#pad [data-move="${m}"]`)
+    await page.waitForFunction(n=>document.querySelector('#moveCount').textContent!==n,{timeout:5000},n)
+  }
+  const expected=()=>page.$eval('#d0',e=>e.dataset.expected)
+  const snap=async name=>{
+    await pause(180)
+    await page.screenshot({path:'assets/coach/d0-'+name+'.png'})
+    const issues=await page.evaluate(()=>[...document.querySelectorAll('body,#d0,#d0Detail,#d0Content,.bench,.path')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id||el.className,el.scrollWidth,el.clientWidth]))
+    assert.deepEqual(issues,[])
+  }
+  await click('#d0Entry')
+  await snap('intro')
+  for(const face of 'RLUDFB'){
+    await click('[data-face='+face+']')
+    await click('[data-sign="'+face+'2"]')
+    assert.match(await get('#d0Caption'),/半圈/)
+  }
+  await click('#d0Start')
+  await move("R'")
+  assert.equal(await expected(),'R')
+  assert.match(await get('#d0Feedback'),/方向反/)
+  await snap('correction')
+  await move('R')
+  assert.match(await get('#d0Feedback'),/再试/)
+  const target=list("R R' U U' F F' L L' D D' B B' R U2 F' L L' F U2 R'")
+  for(const [i,m] of target.entries()){
+    assert.equal(await expected(),m)
+    if(i===6){
+      await page.waitForFunction(()=>!document.getElementById('d0Arrow').hidden,{timeout:9700})
+      await click('#d0Show')
+    }
+    if(i===12)await snap('sequence')
+    if(i===13){
+      await move("U'")
+      assert.match(await get('#d0Feedback'),/一半/)
+      await move("U'")
+    }else await move(m)
+  }
+  assert.equal(await mode(),'done')
+  assert.match(await get('#d0Detail'),/回到/)
+  await snap('completed')
+  const stats=(await saved()).d0
+  const by=Object.values(stats.byMove)
+  assert.equal(stats.completed,1)
+  assert.equal(by.reduce((a,m)=>a+m.attempts,0),20)
+  assert.equal(by.reduce((a,m)=>a+m.correct,0),19)
+  assert.equal(stats.byMove.L.hints,1)
+  assert.equal((await saved()).sessions.length,0)
+  await click('#d0Warm')
+  for(let i=0;i<4;i++)await move(await expected())
+  assert.equal((await saved()).d0.warmups,1)
+  await click('#d0Free')
+  await move('F')
+  await move("L'")
+  await click('#moves button:nth-last-child(2)')
+  assert.match(await get('#d0Replay'),/F/)
+  await snap('free')
+  await click('#d0Exit')
+  const current=(await saved()).sessions[0]
+  assert.equal(current.seq,'')
+  assert.equal((await saved()).d0.explored,2)
+  await click('#d0Entry')
+  await click('#d0Exit')
+  assert.equal((await saved()).sessions.length,1)
+  await click('.tools [data-action=scan]')
+  await click('[data-tab=hand]')
+  await click('#startMine')
+  assert.equal(await mode(),'intro')
+  await page.setViewport({width:390,height:844})
+  await snap('small')
+  await click('#d0Free')
+  await move('R')
+  await snap('small-free')
+  for(const m of ["U","R'","U'"])await move(m)
+  assert.match(await get('#d0Feedback'),/四步连起来/)
+  await click('#d0Challenge')
+  await snap('small-quiz')
+  await click('#d0Exit')
+  assert.equal((await saved()).sessions[0].start,play(current.start,list("R U R' U'")))
+  await page.reload()
+  await click('#profileEntry')
+  assert.match(await get('.basicStats'),/完整闯关 1 次 .*热身 1 次 .*自由探索 6 步/)
+  await page.goto(page.url()+'#d0')
+  await page.reload()
+  await page.waitForSelector('#d0Start',{visible:true})
+  assert.equal(await mode(),'intro')
+  await page.goto(page.url().split('#')[0]+'#scan')
+  await page.reload()
+  await page.waitForSelector('#enableCam',{visible:true})
+  console.log('PASS 20 tasks, corrective undo, partial, 3s/6s hints, four-step warmup, replay, fresh entry, resumption and local profile')
+})

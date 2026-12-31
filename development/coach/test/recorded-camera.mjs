@@ -67,5 +67,6 @@ export async function enterRecording(page,file,speed=1){
     return at
   },speed)
   await page.waitForSelector('[data-source=live] #trackPanel',{visible:true,timeout:16000})
+  await page.click('#d0Exit')
   return at
 }

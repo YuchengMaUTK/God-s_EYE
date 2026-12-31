@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {blank,identity,describeProfile,pack,unpack,importData,exportData} from '../learner.mjs'
+import {blank,identity,describeProfile,pack,unpack,importData,exportData,addD0,practicedD0} from '../learner.mjs'
 import {home,list,play} from '../cube.mjs'
 test('Storage format roundtrip retains every move, including quarters of half turns',()=>{
   const moves=list("U U' U2 R R' R2 F F' F2 D D' D2 L L' L2 B B' B2")
@@ -39,4 +39,40 @@ test('Import old format, reject invalid moves, impossible completion, bad dates 
   assert.throws(()=>importData({...old,days:{'2027-02-30':{}}}))
   assert.throws(()=>importData({...old,sessions:[{...old.sessions[0],p:11}]}))
   assert.throws(()=>importData({...old,sessions:[{...old.sessions[0],start:'B'.repeat(54)}]}))
+})
+test('D0 stats survive export, count time once and leave the pending solve untouched',()=>{
+  const data=importData({version:2,days:{},sessions:[{at:1,start:home,p:0,method:0,label:'实拍',moves:["F'"]}]})
+  const date='2026-12-31',sessions=structuredClone(data.sessions)
+  assert.equal(practicedD0(data.d0),false)
+  const log=event=>addD0(data,event,date)
+  log({type:'time',ms:1500.2})
+  log({type:'time',ms:382.9})
+  log({type:'answer',target:'U2',actual:'U2',ms:1542.1,hinted:true})
+  log({type:'answer',target:'U2',actual:"U'",ms:428.3,hinted:false})
+  log({type:'complete',warmup:false})
+  log({type:'complete',warmup:true})
+  log({type:'explore',move:"R'"})
+  assert.equal(practicedD0(data.d0),true)
+  assert.deepEqual(data.d0,{completed:1,warmups:1,explored:1,time:1883,
+    byMove:{U2:{attempts:2,correct:1,hints:1,ms:1970,confusions:{"U'":1}}}})
+  assert.deepEqual(data.days[date],{time:1883,turns:0,runs:0,hints:0,done:0})
+  assert.deepEqual(data.sessions,sessions)
+  const restored=importData(JSON.parse(JSON.stringify(exportData(data))))
+  assert.deepEqual(restored,data)
+  const info=describeProfile(restored,new Date(2026,11,31,23))
+  assert.equal(info.streak,1)
+  assert.equal(info.total.time,1883)
+  assert.equal(info.next.state,play(home,["F'"]))
+})
+test('D0 ignores bad events and rejects invalid moves or impossible counts in imported stats',()=>{
+  const data=blank()
+  assert.equal(addD0(data,{type:'time',ms:-1}),false)
+  assert.equal(addD0(data,{type:'answer',target:'D',actual:'?',ms:4}),false)
+  assert.equal(addD0(data,{type:'explore',move:'x'}),false)
+  assert.equal(practicedD0(data.d0),false)
+  const doc=exportData(data)
+  const row={attempts:1,correct:0,confusions:{D:1}}
+  for(const byMove of [{'<b>':row},{F:{...row,hints:2}},{F:{...row,correct:1}},{F:{...row,confusions:{F:1}}},{F:{...row,confusions:{'D!':1}}}]){
+    assert.throws(()=>importData({...doc,d0:{byMove}}))
+  }
 })

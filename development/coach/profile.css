@@ -28,6 +28,15 @@
 .todayProgress progress::-webkit-progress-bar{background:#eaf0ff}
 .todayProgress progress::-webkit-progress-value{background:var(--blue);border-radius:12px}
 .todayProgress .metrics{margin:16px 0 0;padding:0;background:transparent}
+.basicStats{margin-top:12px;border:1px solid #dee7fb;border-radius:14px;background:#f8faff;padding:14px 16px}
+.basicStats h3{color:var(--blue)}
+.basicStats p{font-size:13px;margin-top:5px}
+.basicStats summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;color:var(--blue);list-style:none;font-size:13px;line-height:1.6;padding-top:7px}
+.basicStats summary::-webkit-details-marker{display:none}
+.basicStats summary i{flex:none}
+.basicStats details[open] summary i{transform:rotate(180deg)}
+.basicStats .stageStats{margin:10px 0 6px;background:white;overflow-wrap:anywhere}
+.basicStats td:first-child{color:var(--blue);font:600 14px var(--number)}
 .archive .subhead{margin:22px 0 14px}
 .archive .week{height:127px;margin-bottom:12px}
 .archive .week>div{min-width:0}
@@ -46,7 +55,9 @@
 #profileError{margin-top:10px;font-size:13px}
 @media(max-width:640px){
   .archive .dialog-body{padding:14px}
-  #profileBanner,#personForm,.todayProgress,.resumeCard{padding:12px}
+  #profileBanner,#personForm,.todayProgress,.resumeCard,.basicStats{padding:12px}
+  .basicStats p,.basicStats summary{font-size:12px}
+  .basicStats th{padding-inline:1px}
   #profileBanner,.resumeCard{gap:9px}
   #profileBanner .monogram{width:38px;font-size:17px}
   #profileBanner h2{font-size:16px}
