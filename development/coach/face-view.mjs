@@ -7,8 +7,8 @@ export const steps=at=>'<ol class="captureSteps">'+['拍摄六面','核对颜色
 export const slotOrder='UDFBRL'
 export function captureSlots(shots,target){
   return '<div class="shotStrip colourSlots" aria-label="按中心色收集六面">'+Array.from(slotOrder,f=>{
-    const i=shots.findIndex(s=>s.colors[4]===f),shot=shots[i]
-    const state=target===i?'重拍中':shot?'已拍':'待拍'
+    const i=shots.findIndex(s=>(s.provisional?s.slot:s.colors[4])===f),shot=shots[i]
+    const state=target===i?'重拍中':shot?.provisional?'待核':shot?'已拍':'待拍'
     const editable=shot&&shots.length<6
     return '<button type="button" data-centre="'+f+'" '+(editable?'':'disabled')+
       ' aria-label="'+names[f]+'色中心，'+state+(editable?'，点击修正中心色':'')+'" class="'+
@@ -133,6 +133,7 @@ export function reviewFace({body,shots,index,confirm,review,retake}){
     if(!b||chosen==null)return
     const f=b.dataset.paint
     ;(shot.edits??={})[chosen]=f
+    if(chosen===4){shot.slot=f;delete shot.provisional}
     if(shot.colors[chosen]!==f){
       shot.colors=shot.colors.slice(0,chosen)+f+shot.colors.slice(chosen+1)
       shot.confirmed=false

@@ -1,7 +1,7 @@
 import {names} from './cube.mjs'
 import {$,icon} from './ui.mjs'
 import {Vision,watch} from './vision/camera.mjs'
-import {FaceBurst,classifyBatch,faceReference,inspectFace,setCentre,resolvePair} from './vision/face-burst.mjs'
+import {FaceBurst,classifyBatch,faceReference,inspectFace,setCentre,resolvePair,reserveWarm} from './vision/face-burst.mjs'
 import {assemble,nextNeighbour} from './vision/face-order.mjs'
 import {supportedState} from './vision/face-match.mjs'
 import {drawOverlay,reviewFace,showPhoto,steps,captureSlots,slotOrder,swatches,mini,compareCentres} from './face-view.mjs'
@@ -119,7 +119,7 @@ export function cameraStage({body,nav,start}){
     function progress(){
       body.dataset.slot=target
       $('faceTitle').textContent=phase==='captured'?'六面已拍齐':replacing?'重拍第 '+(target+1)+' 面':'按中心色拍齐六面'
-      $('shotCount').textContent='已拍 '+new Set(shots.map(s=>s.colors[4])).size+' / 6'
+      $('shotCount').textContent='已拍 '+shots.length+' / 6'
       $('captureStrip').innerHTML=captureSlots(shots,replacing?target:null)
     }
     function highlight(centre,repeat=false){
@@ -138,7 +138,7 @@ export function cameraStage({body,nav,start}){
     }
     function readyNote(){
       if(warning){status('bad',warning,remaining());return}
-      if(compareHint){status('wait',compareHint,'请停稳，拍好后对照两张照片。');return}
+      if(compareHint){status('wait',compareHint,compareHint==='红橙待核对'?'停稳拍下，六面拍齐后一起区分。':'请停稳，拍好后对照两张照片。');return}
       status('wait',replacing?'请展示原来那一面':target?'请换一面':'请展示第一面',
         replacing||target?remaining():'任意中心色都可以，停稳等对勾。')
     }
@@ -187,6 +187,7 @@ export function cameraStage({body,nav,start}){
       resetTimer(now)
       badge.classList.remove('goodFace')
       if(result.conflict){
+        if(!replacing&&reserveWarm(photo,result,others()))return accept(photo,now)
         pendingPair={prior:result.conflict,current:photo}
         if(!result.repeat){compare();return false}
         showChoice(true)
@@ -205,8 +206,9 @@ export function cameraStage({body,nav,start}){
       badge.textContent=shots.length===5||replacing?'拍摄完成':'请换一面'
       shots[old]=photo
       target=shots.length===6?old:shots.length
+      if(shots.length===6)classifyBatch(shots)
       progress()
-      status('ok',names[photo.slot]+'色中心拍好了',shots.length===6?(replacing?'已替换，返回核对':'六面已拍齐，准备核对'):remaining())
+      status('ok',photo.provisional?'已拍，红橙待核对':names[photo.slot]+'色中心拍好了',shots.length===6?(replacing?'已替换，返回核对':'六面已拍齐，准备核对'):remaining())
       if(shots.length===6){
         stopWatch?.();stopWatch=null
         phase='captured';body.dataset.step=phase
@@ -214,7 +216,6 @@ export function cameraStage({body,nav,start}){
         $('pauseShot').disabled=true
         if($('cancelShot'))$('cancelShot').disabled=true
         $('shotCountdown').innerHTML=icon('check')
-        classifyBatch(shots)
         status('ok','六面已拍齐','接下来请逐面核对颜色。')
         delay=setTimeout(()=>{if(alive())review(replacing?old:0)},1000)
       }else feedback=now+1190
@@ -264,7 +265,8 @@ export function cameraStage({body,nav,start}){
         const centre=burst.preview(others())
         const verdict=burst.ready?inspectFace(face,centre,others(),expected()):{}
         const problem=verdict.error||''
-        const hint=verdict.conflict&&!problem?names[centre]+'色中心待核对':''
+        const warm=!replacing&&missing().includes(({R:'L',L:'R'})[centre])
+        const hint=verdict.conflict&&!problem?(warm?'红橙待核对':names[centre]+'色中心待核对'):''
         if(problem!==warning||compareHint!==hint){
           warning=problem;compareHint=hint
           if(!feedback)readyNote()
@@ -273,7 +275,7 @@ export function cameraStage({body,nav,start}){
         const stable=burst.ready&&!problem
         drawOverlay(canvas,video,problem?{...face,reason:problem}:face,stable)
         if(feedback&&!burst.ready)return
-        const text=problem||(hint?'请停稳，拍好后对比':stable?names[centre]+'色中心 · 保持不动':burst.note)
+        const text=problem||(hint|| (stable?names[centre]+'色中心 · 保持不动':burst.note))
         if(badge.textContent!==text)badge.textContent=text
         badge.classList.toggle('goodFace',stable)
       },e=>{if(alive())failure(e.message)},14)

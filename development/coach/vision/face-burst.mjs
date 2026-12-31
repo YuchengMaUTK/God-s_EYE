@@ -4,6 +4,7 @@ import {FACES,names} from '../cube.mjs'
 import {calibrated,describe,warmPair,warmHue} from './evidence.mjs'
 import {rotateFace} from './face-order.mjs'
 import {preferred} from './lighting.mjs'
+import {exposure,relativePalette,relativeScore,relativeVote} from './relative.mjs'
 
 const median=a=>a.sort((a,b)=>a-b)[a.length>>1]
 const colour=cell=>describe(cell.p).best
@@ -76,7 +77,8 @@ function readCentre(cells,previous){
   if(c.p[1]+c.p[4]<=.6)return centreOf(c)
   const refs=Array(6).fill(null)
   refs.warm=warmReference(previous,cells)
-  return centreOf({p:calibrated(c.p,c.rgb,refs)})
+  const p=calibrated(c.p,c.rgb,refs)
+  return centreOf({p})??(p[1]+p[4]>=.72?(p[1]>=p[4]?'R':'L'):null)
 }
 
 // Shared by capture and the offline colour-only evaluation on aligned grids.
@@ -106,8 +108,45 @@ export function inspectFace(face,centre,previous,expected){
 export function setCentre(shot,f){
   if(shot.colors[4]!==f)shot.confirmed=false
   shot.slot=f
+  delete shot.provisional
   ;(shot.edits??={})[4]=f
   shot.colors=shot.colors.slice(0,4)+f+shot.colors.slice(5)
+}
+
+// Reserve the free warm slot without promoting a provisional choice to a
+// human edit. The previous photo stays intact. A real repeat still goes
+// through the existing comparison dialog, as do non-warm conflicts.
+export function reserveWarm(shot,verdict,previous){
+  const prior=verdict.conflict
+  if(!shot||!prior||verdict.repeat||verdict.error)return false
+  const partner={R:'L',L:'R'}[shot.slot]
+  if(!partner||prior.colors[4]!==shot.slot||previous.some(s=>s?.colors[4]===partner))return false
+  if(prior.edits?.[4]==null)prior.provisional=true
+  shot.provisional=true
+  shot.slot=partner
+  shot.colors=shot.colors.slice(0,4)+partner+shot.colors.slice(5)
+  return true
+}
+
+function reconcileCentres(shots,ref){
+  const pair=shots.filter(s=>s.colors[4]==='R'||s.colors[4]==='L')
+  if(pair.length!==2||pair.some(s=>s.checked||s.confirmed))return
+  const fixed=pair.find(s=>s.edits?.[4]!=null)
+  if(fixed&&pair[0].colors[4]!==pair[1].colors[4]){
+    for(const s of pair)delete s.provisional
+    return
+  }
+  if(fixed)return
+  const score=pair.map(s=>relativeScore(s.cells[4],ref,ref?exposure(s.cells,ref.levels):0))
+  const certain=score.every(v=>v!=null)&&Math.min(...score)<-.12&&Math.max(...score)>.12
+  if(!certain&&!pair.some(s=>s.provisional))return
+  for(const [i,s] of pair.entries()){
+    const f=certain?(score[i]>0?'L':'R'):'-'
+    if(certain){s.slot=f;delete s.provisional}
+    // A question mark is resolved at the ordinary review step. Do not
+    // force two nearly identical centres into a guessed assignment.
+    s.colors=s.colors.slice(0,4)+f+s.colors.slice(5)
+  }
 }
 
 // Both identities must remain distinct and unoccupied. Only an explicit
@@ -186,7 +225,7 @@ export class FaceBurst{
 
 // Derive the live colour reference only from recorded samples. A correction
 // changes the user's nine colours, never the pixels and never another photo.
-export function faceReference(shots){
+export function faceReference(shots,relative=true){
   const refs=Array(6).fill(null)
   const centersWarm={}
   const centers=shots.map(s=>s.colors[4])
@@ -215,16 +254,21 @@ export function faceReference(shots){
     const a=median(observed.R),b=median(observed.L)
     if(b-a>=.12)refs.warm=[a,b]
   }
+  if(relative&&shots.length===6&&shots.every(s=>s.confirmed))refs.relative=relativePalette(shots)
   return refs
 }
 
-export function classifyBatch(shots){
-  const palette=faceReference(shots)
+export function classifyBatch(shots,relative=true){
+  const palette=faceReference(shots,false)
+  const ref=relative?relativePalette(shots):null
+  if(relative&&shots.length===6)reconcileCentres(shots,ref)
   for(const shot of shots){
-    if(shot.checked)continue
+    if(shot.checked||shot.confirmed)continue
+    const shift=ref?exposure(shot.cells,ref.levels):0
     shot.colors=shot.cells.map((q,i)=>{
-      if(i===4&&shot.slot)return shot.edits?.[4]??shot.slot
-      const p=i===4?q.p:calibrated(q.p,q.rgb,palette)
+      if(shot.edits?.[i]!=null)return shot.edits[i]
+      if(i===4&&shot.slot)return shot.colors[4]
+      const p=i===4?q.p:relativeVote(calibrated(q.p,q.rgb,palette),q,ref,shift)
       const {best,conf}=describe(p)
       return conf>.4?best:'-'
     }).join('')

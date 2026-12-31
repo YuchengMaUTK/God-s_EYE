@@ -1,4 +1,5 @@
 import {FACES} from '../cube.mjs'
+import {exposure,relativeVote} from './relative.mjs'
 import {FRAMES,mul,angle} from '../../src/adapters/puzzles/333/review/view-math.js'
 export const centers=[4,13,22,31,40,49]
 export const frames=FRAMES.map(f=>({...f,ids:Uint8Array.from(f.indices)}))
@@ -76,7 +77,15 @@ export class Palette{
   }
 }
 export function rectify(frame,palette){
-  return frame.points.map(v=>({...v,p:calibrated(v.p,v.rgb,palette)}))
+  const ref=palette?.relative
+  if(!ref)return frame.points.map(v=>({...v,p:calibrated(v.p,v.rgb,palette)}))
+  const sides=[[],[],[],[],[],[]]
+  for(const v of frame.points)sides[Math.floor(v.i/9)].push(v)
+  const shifts=sides.map(cells=>exposure(cells,ref.levels))
+  return frame.points.map(v=>{
+    const p=calibrated(v.p,v.rgb,palette)
+    return {...v,p:relativeVote(p,v,ref,shifts[Math.floor(v.i/9)])}
+  })
 }
 export function scoredViews(frame,points,prior){
   const anchors=points.filter(p=>p.i%9===4&&p.w>.19)
