@@ -1,8 +1,8 @@
 // Simulate a wrong centre reading without touching the camera image, the
 // eight surrounding stickers or cube solver.
-import {run,pause} from '../../test/edge.mjs'
+import {run} from '../../test/edge.mjs'
 import {loadSix,awaitReview,checkEntered} from './face-camera.mjs'
-import {home,play,list} from '../cube.mjs'
+import {home,play,list,names} from '../cube.mjs'
 import assert from 'node:assert/strict'
 
 const state=play(home,list("L2 U B D' R U2 F B L' U F' D2 B R2"))
@@ -15,6 +15,7 @@ await run('dist/GodsEye-Coach.html',async page=>{
   }),['A.onnx'])
   if(!last)await page.setViewport({width:390,height:844,deviceScaleFactor:1})
   await page.evaluate(last=>{
+    window.forcedOrange=0
     const RealWorker=window.Worker
     window.Worker=class extends RealWorker{
       constructor(...args){
@@ -23,6 +24,7 @@ await run('dist/GodsEye-Coach.html',async page=>{
           const centre=e.data.value?.face?.cells?.[4]
           const step=document.getElementById('scanBody')
           if(centre&&step?.dataset.step==='capture'&&+step.dataset.slot===(last?5:0)){
+            window.forcedOrange++
             centre.p=[0,0,0,0,1,0]
             centre.rgb=[241,122,12]
           }
@@ -36,30 +38,35 @@ await run('dist/GodsEye-Coach.html',async page=>{
     window.initialFaces=order.map(i=>initialFaces[i])
   },last)
   await page.waitForSelector('#captureStrip [data-centre=L].done')
-  await page.waitForSelector('#pairView .pairPick',{visible:true})
-  assert.match(await page.$eval('#pairView h2',el=>el.textContent),/哪张.*红色/)
-  assert.equal(await page.$$eval('#pairView canvas',a=>a.length),2)
-  assert(await page.$eval('#dialog',el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1))
-  const selector=last?'[data-side=current]':'[data-side=prior]'
-  const pixels=await page.$$eval('#pairView canvas',cs=>cs.map(c=>[...c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data]))
-  assert(pixels[+last][1]+35<pixels[1-Number(last)][1])
-  await page.screenshot({path:'assets/coach/centre-conflict-'+(last?'last':'phone')+'.png'})
-  // Hold longer than an entire countdown.
-  await pause(5300)
-  assert.equal(await page.$eval('#scanBody',e=>e.dataset.step),'compare')
-  assert.equal(await page.$$eval('#captureStrip .done',a=>a.length),last?5:1)
-  await page.click(selector+' .pairPick')
-  await page.waitForSelector('#captureStrip [data-centre=R].done')
-  assert.equal(await page.$$eval('#captureStrip .done',a=>a.length),last?6:2)
+  // Both photos should survive until review without asking the user to
+  // choose a centre at capture time, even when the collision happens last.
+  await page.waitForFunction(()=>document.querySelector('#approveFace,#pairView .pairPick'))
+  assert.equal(await page.$('#pairView .pairPick'),null)
   await awaitReview(page)
-  const centres=[]
+  assert(await page.evaluate(()=>window.forcedOrange>0))
+  assert.equal(await page.evaluate(()=>window.acceptedTimes.length),6)
+  const order=last?'LFDBUR':'RLFDBU'
+  const before=[],centres=[],pixels={}
   for(let i=0;i<6;i++){
+    assert.equal(await page.$eval('#scanBody',e=>+e.dataset.slot),i)
+    const f=order[i]
+    const label=await page.$eval('[data-square="4"]',e=>e.textContent)
+    before.push(label)
+    if(f==='R'||f==='L'){
+      assert.equal(label,'？')
+      assert.equal(await page.$eval('#approveFace',b=>b.disabled),true)
+      pixels[f]=await page.$eval('#facePhoto',c=>[...c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data])
+      await page.click('[data-square="4"]')
+      await page.click('#facePalette [data-paint='+f+']')
+    }
     centres.push(await page.$eval('[data-square="4"]',e=>e.textContent))
+    assert.equal(centres[i],names[f])
     assert.equal(await page.$('#colourMethod'),null)
     assert.equal(await page.$eval('#approveFace',b=>b.disabled),false)
     await page.click('#approveFace')
   }
-  assert.equal(centres.join(''),last?'橙绿黄蓝白红':'红橙绿黄蓝白')
+  assert.equal(before.join(''),last?'？绿黄蓝白？':'？？绿黄蓝白')
+  assert(pixels.R[1]+35<pixels.L[1],'Both original photos must remain distinct and in order')
   await checkEntered(page,state)
-  console.log('PASS coach-only capture, forced orange collision, preserved photos and centres, 54/54',centres)
+  console.log('PASS forced orange collision, six photos retained, manual review, 54/54',before.join(''),centres.join(''))
 })

@@ -36,7 +36,7 @@ export function installCamera(){
         const id='URFDLB'.indexOf(state[9*f+i])
         for(const sticker of [false,true]){
           const pos=add(center,n,sticker?.498:.494)
-          out.push({center,n,color:sticker?colors[id]:[22,23,26],
+          out.push({center,n,index:sticker?9*f+i:-1,id,color:sticker?colors[id]:[22,23,26],
             pts:rounded(sticker?.102:.06,sticker?.47:.497).map(([x,y])=>add(add(pos,u,x),v,y)),
             z:sticker?.02:0})
         }
@@ -45,12 +45,12 @@ export function installCamera(){
     return out
   }
   let old='',geometry
-  function draw({state,t=0,yaw=.54,pitch=.43,roll=0,x=320,y=231,s=735,move='',amount=0,light=1,occlude=false}){
+  function draw({state,t=0,yaw=.54,pitch=.43,roll=0,x=320,y=231,s=735,move='',amount=0,light=1,occlude=false,inks}){
     if(state!==old){geometry=facelets(state);old=state}
     const axis=axes['URFDLB'.indexOf(move[0])]
     const theta=-Math.PI*.5*amount*(move[1]==='2'?2:move[1]==="'"?-1:1)
     const orient=v=>rot(rot(rot(v,axes[0],-yaw),axes[1],pitch),axes[2],roll)
-    const queue=[]
+    const queue=[],dots=[]
     for(const item of geometry){
       const active=axis&&dot(item.center,axis)>.5
       const project=v=>orient(active?rot(v,axis,theta):v)
@@ -61,7 +61,12 @@ export function installCamera(){
         return [x+u*s/(10.6-w),y-v*s/(10.6-w)]
       })
       const shade=light*(.812+.2*Math.max(0,dot(n,[-.24,.58,.76]))+.018*Math.sin(t*.7))
-      const rgb=item.color.map(a=>Math.min(255,Math.round(shade*a+2)))
+      const ink=item.index>=0&&inks?.[item.id]||item.color
+      const rgb=ink.map(a=>Math.min(255,Math.round(shade*a+2)))
+      if(inks&&item.index>=0){
+        const [u,v,w]=project(add(item.center,item.n,.498))
+        dots.push({j:item.index,x:x+u*s/(10.6-w),y:y-v*s/(10.6-w)})
+      }
       queue.push({points,rgb,z:center[2]*21.2-dot(center,center)+item.z})
     }
     const bg=g.createLinearGradient(0,0,540,480)
@@ -74,6 +79,7 @@ export function installCamera(){
     }
     if(occlude){g.fillStyle='#d89a82';g.beginPath();g.ellipse(x-87,y+96,34,94,.23,0,6.29);g.fill()}
     ctx.drawImage(work,0,0,640,480)
+    window.feed.dots=dots
     return raw
   }
   window.feed={raw,draw}
